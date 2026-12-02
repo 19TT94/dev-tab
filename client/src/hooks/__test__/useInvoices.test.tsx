@@ -118,6 +118,7 @@ describe('useInvoiceMutations', () => {
           project_name: project.name,
           description: project.name,
           hours: 1,
+          actual_hours: 1,
           rate: 100,
           amount: 100,
           time_entry_ids: [],
