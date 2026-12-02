@@ -84,10 +84,17 @@ const LINE_ITEM_COLUMNS: TableColumn<InvoiceLineItemRow>[] = [
   },
 ]
 
+const STATUS_MESSAGES = {
+  draft: 'Invoice reverted to draft',
+  sent: 'Invoice marked as sent',
+  paid: 'Invoice marked as paid',
+} as const
+
 const InvoiceDetail = ({ invoiceId, onBack }: { invoiceId: string; onBack: () => void }) => {
   const { data: invoice, isLoading } = useInvoice(invoiceId)
   const { updateStatus, remove } = useInvoiceMutations()
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [statusMessage, setStatusMessage] = useState<string | null>(null)
 
   if (isLoading || !invoice) {
     return <Text $color="muted">Loading invoice...</Text>
@@ -101,6 +108,7 @@ const InvoiceDetail = ({ invoiceId, onBack }: { invoiceId: string; onBack: () =>
 
   const handleStatusChange = async (status: 'draft' | 'sent' | 'paid') => {
     await updateStatus.mutateAsync({ id: invoice.id, status })
+    setStatusMessage(STATUS_MESSAGES[status])
   }
 
   const handleDelete = async () => {
@@ -146,6 +154,12 @@ const InvoiceDetail = ({ invoiceId, onBack }: { invoiceId: string; onBack: () =>
               <NotesTitle>Notes</NotesTitle>
               <Text>{invoice.notes}</Text>
             </NotesPanel>
+          )}
+
+          {statusMessage && (
+            <Text role="status" $color="muted" style={{ marginBottom: '0.75rem', textAlign: 'right' }}>
+              {statusMessage}
+            </Text>
           )}
 
           <ButtonRow style={{ flexWrap: 'wrap' }}>
