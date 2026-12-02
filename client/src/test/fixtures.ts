@@ -56,6 +56,11 @@ export function makeTimeEntry(
       client_id: client.id,
       name: 'Test Project',
       hourly_rate: null,
+      retainer_enabled: false,
+      retainer_hours_per_month: null,
+      retainer_hourly_rate: null,
+      retainer_overage_rate: null,
+      bill_in_15_min_increments: false,
       archived: false,
       created_at: '2024-01-01T00:00:00.000Z',
       clients: {

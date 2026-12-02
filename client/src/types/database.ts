@@ -21,6 +21,11 @@ export interface Project {
   client_id: string
   name: string
   hourly_rate: number | null
+  retainer_enabled: boolean
+  retainer_hours_per_month: number | null
+  retainer_hourly_rate: number | null
+  retainer_overage_rate: number | null
+  bill_in_15_min_increments: boolean
   archived: boolean
   created_at: string
 }
