@@ -11,6 +11,7 @@ import {
   groupEntriesIntoLineItems,
   hasRetainerBilling,
   isOverageLineItem,
+  roundToBillingIncrement,
   segmentsToLineItems,
   summaryLineItemDescription,
   summarizeRetainerUsage,
@@ -283,5 +284,126 @@ describe('billEntriesForReport', () => {
     const map = billEntriesForReport([makeTimeEntry()])
     expect(map.get('entry-1')).toHaveLength(1)
     expect(map.get('entry-1')![0].amount).toBe(100)
+  })
+})
+
+describe('roundToBillingIncrement', () => {
+  const minutes = (value: number) => value * 60
+
+  it.each([
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [3, 15],
+    [15, 15],
+    [17, 15],
+    [18, 30],
+    [32, 30],
+    [33, 45],
+    [90, 90],
+  ])('rounds %i min to %i min', (input, expected) => {
+    expect(roundToBillingIncrement(minutes(input))).toBe(minutes(expected))
+  })
+
+  it('treats exactly 2:00 as within grace and 2:01 as rounding up', () => {
+    expect(roundToBillingIncrement(120)).toBe(0)
+    expect(roundToBillingIncrement(121)).toBe(minutes(15))
+  })
+})
+
+describe('billing increments', () => {
+  const twentyMinuteEntry = makeTimeEntry({ duration_seconds: 20 * 60 })
+
+  it('bills each entry in 15-minute blocks when enabled (standard billing)', () => {
+    const client = makeRetainerClient({
+      retainer_enabled: false,
+      bill_in_15_min_increments: true,
+    })
+
+    const [segment] = billTimeEntries([twentyMinuteEntry], client)
+
+    expect(segment.hours).toBe(0.5)
+    expect(segment.amount).toBe(50)
+  })
+
+  it('counts rounded time against the retainer and overage', () => {
+    const client = makeRetainerClient({
+      retainer_hours_per_month: 0.75,
+      bill_in_15_min_increments: true,
+    })
+    const second = makeTimeEntry({
+      id: 'entry-2',
+      duration_seconds: 20 * 60,
+      started_at: '2024-01-02T09:00:00.000Z',
+    })
+
+    const segments = billTimeEntries([twentyMinuteEntry, second], client)
+
+    expect(segments.map((s) => [s.tier, s.hours])).toEqual([
+      ['retainer', 0.5],
+      ['retainer', 0.25],
+      ['overage', 0.25],
+    ])
+  })
+
+  it('bills exact time when disabled', () => {
+    const client = makeRetainerClient({
+      retainer_enabled: false,
+      bill_in_15_min_increments: false,
+    })
+
+    const [segment] = billTimeEntries([twentyMinuteEntry], client)
+
+    expect(segment.hours).toBeCloseTo(1 / 3, 5)
+  })
+})
+
+describe('actual (original) hours', () => {
+  const entry = (overrides = {}) =>
+    makeTimeEntry({ duration_seconds: 20 * 60, ...overrides })
+
+  it('keeps original hours on segments next to billed hours', () => {
+    const rounded = makeRetainerClient({
+      retainer_enabled: false,
+      bill_in_15_min_increments: true,
+    })
+    const [roundedSegment] = billTimeEntries([entry()], rounded)
+    expect(roundedSegment.hours).toBe(0.5)
+    expect(roundedSegment.actual_hours).toBeCloseTo(1 / 3, 5)
+
+    const exact = makeRetainerClient({ retainer_enabled: false })
+    const [exactSegment] = billTimeEntries([entry()], exact)
+    expect(exactSegment.actual_hours).toBe(exactSegment.hours)
+  })
+
+  it('apportions original time across retainer and overage segments', () => {
+    const client = makeRetainerClient({
+      retainer_hours_per_month: 0.25,
+      bill_in_15_min_increments: true,
+    })
+
+    // 20 min bills as 0.5h: 0.25h retainer + 0.25h overage
+    const segments = billTimeEntries([entry()], client)
+
+    expect(segments).toHaveLength(2)
+    const total = segments.reduce((sum, s) => sum + s.actual_hours, 0)
+    expect(total).toBeCloseTo(1 / 3, 5)
+    expect(segments[0].actual_hours).toBeCloseTo(1 / 6, 5)
+  })
+
+  it('sums original hours into line items alongside billed hours', () => {
+    const client = makeRetainerClient({
+      retainer_enabled: false,
+      bill_in_15_min_increments: true,
+    })
+    const entries = [
+      entry({ id: 'a' }),
+      entry({ id: 'b', started_at: '2024-01-02T09:00:00.000Z' }),
+    ]
+
+    const [item] = groupEntriesIntoLineItems(entries, client)
+
+    expect(item.hours).toBe(1)
+    expect(item.actual_hours).toBe(0.67)
   })
 })

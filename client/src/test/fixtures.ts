@@ -14,6 +14,7 @@ export function makeClient(overrides: Partial<Client> = {}): Client {
     retainer_hours_per_month: null,
     retainer_hourly_rate: null,
     retainer_overage_rate: null,
+    bill_in_15_min_increments: false,
     created_at: '2024-01-01T00:00:00.000Z',
     ...overrides,
   }
@@ -27,6 +28,7 @@ export function makeRetainerClient(
     retainer_hours_per_month: 10,
     retainer_hourly_rate: 100,
     retainer_overage_rate: 150,
+    bill_in_15_min_increments: false,
     default_hourly_rate: 100,
     ...overrides,
   }
@@ -64,6 +66,7 @@ export function makeTimeEntry(
         retainer_hours_per_month: client.retainer_hours_per_month,
         retainer_hourly_rate: client.retainer_hourly_rate,
         retainer_overage_rate: client.retainer_overage_rate,
+        bill_in_15_min_increments: client.bill_in_15_min_increments,
       },
     },
     ...overrides,

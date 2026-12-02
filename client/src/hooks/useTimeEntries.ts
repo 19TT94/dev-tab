@@ -31,7 +31,7 @@ export function useTimeEntries(filters: TimeEntryFilters = {}) {
       let query = supabase
         .from('time_entries')
         .select(
-          '*, projects(*, clients(id, name, default_hourly_rate, retainer_enabled, retainer_hours_per_month, retainer_hourly_rate, retainer_overage_rate))',
+          '*, projects(*, clients(id, name, default_hourly_rate, retainer_enabled, retainer_hours_per_month, retainer_hourly_rate, retainer_overage_rate, bill_in_15_min_increments))',
         )
         .order('started_at', { ascending: false })
 

@@ -17,6 +17,7 @@ export interface ClientFormData {
   retainer_hours_per_month: number | null
   retainer_hourly_rate: number | null
   retainer_overage_rate: number | null
+  bill_in_15_min_increments: boolean
 }
 
 interface ClientFormProps {
@@ -37,6 +38,7 @@ export const ClientForm = ({ client, onSave, onCancel }: ClientFormProps) => {
           retainer_hours_per_month: client.retainer_hours_per_month,
           retainer_hourly_rate: client.retainer_hourly_rate,
           retainer_overage_rate: client.retainer_overage_rate,
+          bill_in_15_min_increments: client.bill_in_15_min_increments,
         }
       : {
           name: '',
@@ -47,6 +49,7 @@ export const ClientForm = ({ client, onSave, onCancel }: ClientFormProps) => {
           retainer_hours_per_month: null,
           retainer_hourly_rate: null,
           retainer_overage_rate: null,
+          bill_in_15_min_increments: false,
         },
   })
 
@@ -64,6 +67,16 @@ export const ClientForm = ({ client, onSave, onCancel }: ClientFormProps) => {
         min="0"
         {...register('default_hourly_rate', { required: true, valueAsNumber: true })}
       />
+      <Panel>
+        <CheckboxLabel>
+          <Checkbox {...register('bill_in_15_min_increments')} />
+          Bill in 15-minute increments
+        </CheckboxLabel>
+        <Text $size="xs" $color="muted">
+          Each time entry rounds up to the next 15 minutes once it is more than
+          2 minutes into a block. Entries of 2 minutes or less are not billed.
+        </Text>
+      </Panel>
       <Panel>
         <CheckboxLabel>
           <Checkbox {...register('retainer_enabled')} />

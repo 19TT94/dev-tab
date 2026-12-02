@@ -11,6 +11,7 @@ export interface Client {
   retainer_hours_per_month: number | null
   retainer_hourly_rate: number | null
   retainer_overage_rate: number | null
+  bill_in_15_min_increments: boolean
   created_at: string
 }
 
@@ -65,6 +66,8 @@ export interface InvoiceLineItem {
   project_id: string
   description: string
   hours: number
+  /** Original tracked hours before any billing increment rounding; null on older rows. */
+  actual_hours: number | null
   rate: number
   amount: number
 }
@@ -79,6 +82,7 @@ export interface ProjectWithClient extends Project {
     | 'retainer_hours_per_month'
     | 'retainer_hourly_rate'
     | 'retainer_overage_rate'
+    | 'bill_in_15_min_increments'
   >
 }
 
@@ -100,6 +104,7 @@ export interface DraftLineItem {
   project_name: string
   description: string
   hours: number
+  actual_hours: number
   rate: number
   amount: number
   time_entry_ids: string[]
