@@ -19,6 +19,57 @@ describe('mockStore', () => {
     expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull()
   })
 
+  it('persists the 15-minute increment setting on clients', () => {
+    const created = mockStore.createClient({
+      name: 'Increment Client',
+      default_hourly_rate: 100,
+      bill_in_15_min_increments: true,
+    })
+    expect(mockStore.getClients().find((c) => c.id === created.id)!.bill_in_15_min_increments).toBe(true)
+
+    mockStore.updateClient({
+      id: created.id,
+      name: 'Increment Client',
+      default_hourly_rate: 100,
+      bill_in_15_min_increments: false,
+    })
+    expect(mockStore.getClients().find((c) => c.id === created.id)!.bill_in_15_min_increments).toBe(false)
+    expect(mockStore.getClients().find((c) => c.name === 'Company 2')!.bill_in_15_min_increments).toBe(false)
+  })
+
+  it('stores original hours on invoice line items and leaves entries unchanged', () => {
+    const client = mockStore.getClients()[0]
+    const project = mockStore.getProjects(true).find((p) => p.client_id === client.id)!
+    const entry = mockStore.getTimeEntries({})[0]
+    const originalSeconds = entry.duration_seconds
+
+    const invoice = mockStore.createInvoice({
+      client_id: client.id,
+      period_start: '2024-07-01',
+      period_end: '2024-07-31',
+      line_items: [
+        {
+          project_id: project.id,
+          project_name: project.name,
+          description: project.name,
+          hours: 0.5,
+          actual_hours: 0.33,
+          rate: 100,
+          amount: 50,
+          time_entry_ids: [entry.id],
+          tier: 'standard',
+        },
+      ],
+    })
+
+    const [lineItem] = mockStore.getInvoice(invoice.id).invoice_line_items
+    expect(lineItem.hours).toBe(0.5)
+    expect(lineItem.actual_hours).toBe(0.33)
+    expect(mockStore.getTimeEntries({}).find((e) => e.id === entry.id)!.duration_seconds).toBe(
+      originalSeconds,
+    )
+  })
+
   it('creates, updates, and deletes clients', () => {
     const created = mockStore.createClient({
       name: 'New Client',
@@ -146,6 +197,7 @@ describe('mockStore', () => {
           project_name: project.name,
           description: project.name,
           hours: 1,
+          actual_hours: 1,
           rate: 100,
           amount: 100,
           time_entry_ids: [entry.id],
@@ -183,6 +235,7 @@ describe('mockStore', () => {
           project_name: project.name,
           description: 'Line 1',
           hours: 1,
+          actual_hours: 1,
           rate: 100,
           amount: 100,
           time_entry_ids: [],

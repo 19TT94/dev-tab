@@ -72,6 +72,7 @@ function createSeedData(): MockData {
       retainer_hours_per_month: 15,
       retainer_hourly_rate: 150,
       retainer_overage_rate: 175,
+      bill_in_15_min_increments: false,
       created_at: createdAt,
     },
     {
@@ -85,6 +86,7 @@ function createSeedData(): MockData {
       retainer_hours_per_month: null,
       retainer_hourly_rate: null,
       retainer_overage_rate: null,
+      bill_in_15_min_increments: false,
       created_at: createdAt,
     },
   ]
@@ -267,6 +269,7 @@ function normalizeClient(
     retainer_hours_per_month: client.retainer_hours_per_month ?? null,
     retainer_hourly_rate: client.retainer_hourly_rate ?? null,
     retainer_overage_rate: client.retainer_overage_rate ?? null,
+    bill_in_15_min_increments: client.bill_in_15_min_increments ?? false,
   } as Client
 }
 
@@ -302,6 +305,7 @@ function withClient(project: Project, clients: Client[]): ProjectWithClient {
       retainer_hours_per_month: client.retainer_hours_per_month,
       retainer_hourly_rate: client.retainer_hourly_rate,
       retainer_overage_rate: client.retainer_overage_rate,
+      bill_in_15_min_increments: client.bill_in_15_min_increments,
     },
   }
 }
@@ -333,6 +337,7 @@ export const mockStore = {
     retainer_hours_per_month?: number | null
     retainer_hourly_rate?: number | null
     retainer_overage_rate?: number | null
+    bill_in_15_min_increments?: boolean
   }): Client {
     const data = load()
     const client: Client = normalizeClient({
@@ -346,6 +351,7 @@ export const mockStore = {
       retainer_hours_per_month: input.retainer_hours_per_month ?? null,
       retainer_hourly_rate: input.retainer_hourly_rate ?? null,
       retainer_overage_rate: input.retainer_overage_rate ?? null,
+      bill_in_15_min_increments: input.bill_in_15_min_increments ?? false,
       created_at: now(),
     })
     data.clients.push(client)
@@ -363,6 +369,7 @@ export const mockStore = {
     retainer_hours_per_month?: number | null
     retainer_hourly_rate?: number | null
     retainer_overage_rate?: number | null
+    bill_in_15_min_increments?: boolean
   }): Client {
     const data = load()
     const idx = data.clients.findIndex((c) => c.id === input.id)
@@ -377,6 +384,7 @@ export const mockStore = {
       retainer_hours_per_month: input.retainer_hours_per_month ?? null,
       retainer_hourly_rate: input.retainer_hourly_rate ?? null,
       retainer_overage_rate: input.retainer_overage_rate ?? null,
+      bill_in_15_min_increments: input.bill_in_15_min_increments ?? false,
     })
     save(data)
     return data.clients[idx]
@@ -646,6 +654,7 @@ export const mockStore = {
         project_id: li.project_id,
         description: li.description,
         hours: li.hours,
+        actual_hours: li.actual_hours,
         rate: li.rate,
         amount: li.amount,
       })

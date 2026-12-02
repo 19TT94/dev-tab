@@ -94,6 +94,7 @@ export function useInvoiceMutations() {
         project_id: li.project_id,
         description: li.description,
         hours: li.hours,
+        actual_hours: li.actual_hours,
         rate: li.rate,
         amount: li.amount,
       }))

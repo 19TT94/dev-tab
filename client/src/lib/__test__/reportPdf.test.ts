@@ -32,6 +32,7 @@ describe('buildReportPdfData', () => {
               project_name: entry.projects.name,
               entry_description: entry.description,
               hours: 2,
+              actual_hours: 2,
               rate: 100,
               amount: 200,
               tier: 'standard',

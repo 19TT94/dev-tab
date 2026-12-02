@@ -41,6 +41,7 @@ function makeInvoice(): InvoiceWithDetails {
         project_id: 'project-1',
         description: 'Work',
         hours: 1,
+        actual_hours: 1,
         rate: 100,
         amount: 100,
         projects: { id: 'project-1', name: 'Test Project' },

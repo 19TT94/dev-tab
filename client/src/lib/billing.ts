@@ -16,6 +16,7 @@ export type ClientBillingInfo = Pick<
   | 'retainer_hourly_rate'
   | 'retainer_overage_rate'
   | 'default_hourly_rate'
+  | 'bill_in_15_min_increments'
 >
 
 export interface BilledSegment {
@@ -24,6 +25,7 @@ export interface BilledSegment {
   project_name: string
   entry_description: string | null
   hours: number
+  actual_hours: number
   rate: number
   amount: number
   tier: BillingTier
@@ -35,6 +37,25 @@ function roundMoney(value: number): number {
 
 function roundHours(value: number): number {
   return Math.round(value * 100) / 100
+}
+
+const INCREMENT_SECONDS = 15 * 60
+const INCREMENT_GRACE_SECONDS = 2 * 60
+
+/** Rounds up to 15-minute blocks; up to 2 minutes into a block is not billed. */
+export function roundToBillingIncrement(seconds: number): number {
+  const billable = seconds - INCREMENT_GRACE_SECONDS
+  if (billable <= 0) return 0
+  return Math.ceil(billable / INCREMENT_SECONDS) * INCREMENT_SECONDS
+}
+
+function billableSeconds(
+  entry: TimeEntryWithProject,
+  client?: ClientBillingInfo,
+): number {
+  return client?.bill_in_15_min_increments
+    ? roundToBillingIncrement(entry.duration_seconds)
+    : entry.duration_seconds
 }
 
 export function hasRetainerBilling(client: ClientBillingInfo): boolean {
@@ -59,7 +80,7 @@ export function billTimeEntries(
   }
 
   return billable.map((entry) => {
-    const hours = entry.duration_seconds / 3600
+    const hours = billableSeconds(entry, client) / 3600
     const rate = resolveRate(
       entry.projects.hourly_rate,
       entry.projects.clients.default_hourly_rate,
@@ -71,6 +92,7 @@ export function billTimeEntries(
       project_name: entry.projects.name,
       entry_description: entry.description,
       hours,
+      actual_hours: entry.duration_seconds / 3600,
       rate,
       amount: hours * rate,
       tier: 'standard' as const,
@@ -94,7 +116,8 @@ function billWithRetainer(
   )
 
   for (const entry of sorted) {
-    const totalHours = entry.duration_seconds / 3600
+    const totalHours = billableSeconds(entry, client) / 3600
+    const actualHours = entry.duration_seconds / 3600
     const retainerPortion = Math.min(totalHours, retainerRemaining)
     const overagePortion = totalHours - retainerPortion
     retainerRemaining -= retainerPortion
@@ -106,6 +129,7 @@ function billWithRetainer(
         project_name: entry.projects.name,
         entry_description: entry.description,
         hours: retainerPortion,
+        actual_hours: actualHours * (retainerPortion / totalHours),
         rate: retainerRate,
         amount: retainerPortion * retainerRate,
         tier: 'retainer',
@@ -119,6 +143,7 @@ function billWithRetainer(
         project_name: entry.projects.name,
         entry_description: entry.description,
         hours: overagePortion,
+        actual_hours: actualHours * (overagePortion / totalHours),
         rate: overageRate,
         amount: overagePortion * overageRate,
         tier: 'overage',
@@ -147,6 +172,7 @@ export function segmentsToLineItems(segments: BilledSegment[]): DraftLineItem[] 
     const existing = groups.get(key)
     if (existing) {
       existing.hours += segment.hours
+      existing.actual_hours += segment.actual_hours
       existing.amount += segment.amount
       if (!existing.time_entry_ids.includes(segment.entry_id)) {
         existing.time_entry_ids.push(segment.entry_id)
@@ -157,6 +183,7 @@ export function segmentsToLineItems(segments: BilledSegment[]): DraftLineItem[] 
         project_name: segment.project_name,
         description: summaryLineItemDescription(segment.tier),
         hours: segment.hours,
+        actual_hours: segment.actual_hours,
         rate: segment.rate,
         amount: segment.amount,
         time_entry_ids: [segment.entry_id],
@@ -170,6 +197,7 @@ export function segmentsToLineItems(segments: BilledSegment[]): DraftLineItem[] 
     project_name: item.project_name,
     description: item.description,
     hours: roundHours(item.hours),
+    actual_hours: roundHours(item.actual_hours),
     rate: item.rate,
     amount: roundMoney(item.amount),
     time_entry_ids: item.time_entry_ids,
