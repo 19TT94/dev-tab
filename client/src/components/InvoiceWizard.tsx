@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import styled from 'styled-components'
 
 // Hooks
+import { useBillingData } from '../hooks/useBillingData'
 import { useClients } from '../hooks/useClients'
 import { useInvoiceMutations } from '../hooks/useInvoices'
 import { useTimeEntries } from '../hooks/useTimeEntries'
@@ -15,11 +16,17 @@ import {
   ButtonRow,
   Grid,
   OverageBadge,
+  Text,
   type TableColumn,
 } from './ui'
 
 // Utils
-import { groupEntriesIntoLineItems, isOverageLineItem } from '../lib/billing'
+import {
+  draftInvoice,
+  isOverageLineItem,
+  lastDayOfMonth,
+  wholeMonths,
+} from '../lib/billing'
 import { formatCurrency, toDateInputValue } from '../lib/utils'
 
 // Types
@@ -34,28 +41,41 @@ export const InvoiceWizard = ({ onClose }: InvoiceWizardProps) => {
   const { create } = useInvoiceMutations()
 
   const [clientId, setClientId] = useState('')
-  const [periodStart, setPeriodStart] = useState(() => {
-    const d = new Date()
-    d.setDate(1)
-    return toDateInputValue(d)
-  })
-  const [periodEnd, setPeriodEnd] = useState(toDateInputValue(new Date()))
+  const [firstMonth, setFirstMonth] = useState(() => toDateInputValue(new Date()).slice(0, 7))
+  const [lastMonth, setLastMonth] = useState(() => toDateInputValue(new Date()).slice(0, 7))
   const [notes, setNotes] = useState('')
   const [lineItems, setLineItems] = useState<DraftLineItem[]>([])
   const [loaded, setLoaded] = useState(false)
 
+  const validPeriod =
+    /^\d{4}-\d{2}$/.test(firstMonth) && /^\d{4}-\d{2}$/.test(lastMonth) && firstMonth <= lastMonth
+  const periodStart = validPeriod ? `${firstMonth}-01` : ''
+  const periodEnd = validPeriod ? lastDayOfMonth(`${lastMonth}-01`) : ''
+
+  // Invoiced entries are loaded too: they have already used up part of the allowance.
   const { data: entries = [], isLoading } = useTimeEntries({
     clientId: clientId || undefined,
-    startDate: periodStart,
-    endDate: periodEnd,
+    ...(validPeriod ? wholeMonths(periodStart, periodEnd) : {}),
     billableOnly: true,
-    uninvoicedOnly: true,
   })
+  const billing = useBillingData()
 
-  const selectedClient = clients.find((client) => client.id === clientId)
+  const draft = useMemo(
+    () =>
+      clientId && validPeriod && billing.isReady && !isLoading
+        ? draftInvoice({
+            ...billing.data,
+            entries,
+            clientId,
+            from: periodStart,
+            to: periodEnd,
+          })
+        : null,
+    [clientId, validPeriod, billing.isReady, billing.data, isLoading, entries, periodStart, periodEnd],
+  )
 
   const loadLineItems = () => {
-    setLineItems(groupEntriesIntoLineItems(entries, selectedClient))
+    setLineItems(draft?.lines ?? [])
     setLoaded(true)
   }
 
@@ -178,20 +198,20 @@ export const InvoiceWizard = ({ onClose }: InvoiceWizardProps) => {
         />
         <Inline>
           <Input
-            label="Period start"
-            type="date"
-            value={periodStart}
+            label="First month"
+            type="month"
+            value={firstMonth}
             onChange={(e) => {
-              setPeriodStart(e.target.value)
+              setFirstMonth(e.target.value)
               setLoaded(false)
             }}
           />
           <Input
-            label="Period end"
-            type="date"
-            value={periodEnd}
+            label="Last month"
+            type="month"
+            value={lastMonth}
             onChange={(e) => {
-              setPeriodEnd(e.target.value)
+              setLastMonth(e.target.value)
               setLoaded(false)
             }}
           />
@@ -202,15 +222,30 @@ export const InvoiceWizard = ({ onClose }: InvoiceWizardProps) => {
         <Button
           variant="secondary"
           onClick={loadLineItems}
-          disabled={isLoading || entries.length === 0}
+          disabled={!draft || draft.lines.length === 0}
           style={{ marginBottom: '1rem' }}
         >
-          {isLoading
-            ? 'Loading entries...'
-            : entries.length === 0
-              ? 'No uninvoiced billable entries'
-              : `Load ${entries.length} entries`}
+          {billing.isError
+            ? 'Could not load contracts'
+            : !validPeriod
+              ? 'Choose a valid period'
+              : !draft
+                ? 'Loading entries...'
+                : draft.lines.length === 0
+                  ? 'Nothing to invoice'
+                  : 'Load line items'}
         </Button>
+      )}
+
+      {draft && draft.uncovered > 0 && (
+        <Text role="status" $size="xs">
+          Entries with no contract, left off: {draft.uncovered}
+        </Text>
+      )}
+      {draft && draft.notBilled > 0 && (
+        <Text role="status" $size="xs">
+          Entries in a month marked not billed, left off: {draft.notBilled}
+        </Text>
       )}
 
       {loaded && lineItems.length > 0 && (
@@ -219,7 +254,9 @@ export const InvoiceWizard = ({ onClose }: InvoiceWizardProps) => {
             <BaseTable
               columns={lineItemColumns}
               data={lineItems}
-              rowKey={(item) => item.time_entry_ids.join('-')}
+              rowKey={(item) =>
+                `${item.description}:${item.rate}:${item.project_id}:${item.time_entry_ids.join('-')}`
+              }
               emptyMessage="No line items."
             />
           </LineItemsTable>

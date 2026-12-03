@@ -8,7 +8,7 @@ import {
 } from './utils'
 
 // Types
-import type { BilledSegment, RetainerUsageSummary } from './billing'
+import type { BilledSegment, UsageSummary } from './billing'
 import type { TimeEntryWithProject } from '../types/database'
 
 function formatReportPeriodDate(date: string): string {
@@ -35,7 +35,8 @@ export interface ReportPdfData {
   totalHours: string
   billableHours: string
   revenue: string
-  retainerSummaries: RetainerUsageSummary[]
+  usageSummaries: UsageSummary[]
+  uncoveredCount: number
   entries: ReportPdfEntry[]
 }
 
@@ -50,7 +51,9 @@ export function buildReportPdfData(input: {
   totalSeconds: number
   billableSeconds: number
   revenue: number
-  retainerSummaries: RetainerUsageSummary[]
+  usageSummaries: UsageSummary[]
+  uncovered?: Set<string>
+  notBilled?: Set<string>
 }): ReportPdfData {
   const {
     entries,
@@ -63,7 +66,9 @@ export function buildReportPdfData(input: {
     totalSeconds,
     billableSeconds,
     revenue,
-    retainerSummaries,
+    usageSummaries,
+    uncovered = new Set<string>(),
+    notBilled = new Set<string>(),
   } = input
 
   return {
@@ -75,7 +80,8 @@ export function buildReportPdfData(input: {
     totalHours: formatHours(totalSeconds),
     billableHours: formatHours(billableSeconds),
     revenue: formatCurrency(revenue),
-    retainerSummaries,
+    usageSummaries,
+    uncoveredCount: uncovered.size,
     entries: entries.map((entry) => {
       const segments = segmentsByEntryId.get(entry.id) ?? []
       const amount = entry.billable
@@ -89,7 +95,13 @@ export function buildReportPdfData(input: {
         description: entry.description?.trim() ?? '',
         date: formatDate(entry.started_at),
         duration: formatDuration(entry.duration_seconds),
-        amount: entry.billable ? formatCurrency(amount) : '—',
+        amount: !entry.billable
+          ? '—'
+          : uncovered.has(entry.id)
+            ? 'No contract'
+            : notBilled.has(entry.id)
+              ? 'Not billed'
+              : formatCurrency(amount),
       }
     }),
   }

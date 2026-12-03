@@ -58,6 +58,8 @@ export function useInvoiceMutations() {
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['invoices'] })
     queryClient.invalidateQueries({ queryKey: ['time_entries'] })
+    queryClient.invalidateQueries({ queryKey: ['billing'] })
+    queryClient.invalidateQueries({ queryKey: ['contracts'] })
   }
 
   const create = useMutation({

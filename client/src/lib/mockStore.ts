@@ -1,7 +1,7 @@
 // Utils
 import { INVOICE_NUMBER_START, MOCK_USER_ID } from './config'
 import { isNewestContract, previousMonth, validateContract } from './contracts'
-import { toIsoEndOfLocalDay, toIsoStartOfLocalDay } from './dateUtils'
+import { toDateInputValue, toIsoEndOfLocalDay, toIsoStartOfLocalDay } from './dateUtils'
 
 // Types
 import type {
@@ -18,6 +18,7 @@ import type {
   ClientContract,
   ContractInput,
   ContractWithUsage,
+  UnbilledMonth,
 } from '../types/database'
 
 const STORAGE_KEY = 'personal-invoice-mock-data'
@@ -30,6 +31,7 @@ interface MockData {
   invoices: Invoice[]
   invoiceLineItems: InvoiceLineItem[]
   contracts?: ClientContract[]
+  unbilledMonths?: UnbilledMonth[]
 }
 
 function now() {
@@ -55,6 +57,23 @@ function entryAtDaysAgo(
     ended_at: end.toISOString(),
     duration_seconds: durationHours * 3600,
   }
+}
+
+function seedContracts(createdAt: string): ClientContract[] {
+  const start = new Date()
+  start.setMonth(start.getMonth() - 2, 1)
+  const base = {
+    user_id: MOCK_USER_ID,
+    start_month: `${toDateInputValue(start).slice(0, 7)}-01`,
+    end_month: null,
+    is_retainer: false,
+    bill_in_15_min_increments: false,
+    created_at: createdAt,
+  }
+  return [
+    { ...base, id: 'seed-contract-1', client_id: 'seed-client-1', monthly_hours: 15, rate: 150, overage_rate: 175 },
+    { ...base, id: 'seed-contract-2', client_id: 'seed-client-2', monthly_hours: null, rate: 125, overage_rate: null },
+  ]
 }
 
 function createSeedData(): MockData {
@@ -274,6 +293,7 @@ function createSeedData(): MockData {
     activeTimer: null,
     invoices: [],
     invoiceLineItems: [],
+    contracts: seedContracts(createdAt),
   }
 }
 
@@ -321,11 +341,6 @@ function withClient(project: Project, clients: Client[]): ProjectWithClient {
       id: client.id,
       name: client.name,
       default_hourly_rate: client.default_hourly_rate,
-      retainer_enabled: client.retainer_enabled,
-      retainer_hours_per_month: client.retainer_hours_per_month,
-      retainer_hourly_rate: client.retainer_hourly_rate,
-      retainer_overage_rate: client.retainer_overage_rate,
-      bill_in_15_min_increments: client.bill_in_15_min_increments,
     },
   }
 }
@@ -408,6 +423,36 @@ export const mockStore = {
     })
     save(data)
     return data.clients[idx]
+  },
+
+  getBillingData() {
+    const data = load()
+    return {
+      contracts: data.contracts ?? [],
+      unbilledMonths: data.unbilledMonths ?? [],
+      invoices: data.invoices,
+    }
+  },
+
+  getUnbilledMonths(clientId: string): UnbilledMonth[] {
+    return (load().unbilledMonths ?? [])
+      .filter((m) => m.client_id === clientId)
+      .sort((a, b) => a.month.localeCompare(b.month))
+  },
+
+  addUnbilledMonth(clientId: string, month: string): void {
+    const data = load()
+    const months = data.unbilledMonths ?? []
+    if (months.some((m) => m.client_id === clientId && m.month === month)) {
+      throw new Error('That month is already marked not billed.')
+    }
+    months.push({ id: id(), user_id: MOCK_USER_ID, client_id: clientId, month })
+    save({ ...data, unbilledMonths: months })
+  },
+
+  removeUnbilledMonth(monthId: string): void {
+    const data = load()
+    save({ ...data, unbilledMonths: (data.unbilledMonths ?? []).filter((m) => m.id !== monthId) })
   },
 
   getContracts(clientId: string): ContractWithUsage[] {
@@ -707,10 +752,12 @@ export const mockStore = {
       .filter((li) => li.invoice_id === invoiceId)
       .map((li) => ({
         ...li,
-        projects: {
-          id: li.project_id,
-          name: data.projects.find((p) => p.id === li.project_id)!.name,
-        },
+        projects: li.project_id
+          ? {
+              id: li.project_id,
+              name: data.projects.find((p) => p.id === li.project_id)!.name,
+            }
+          : null,
       }))
     return { ...invoice, clients: client, invoice_line_items: lineItems }
   },

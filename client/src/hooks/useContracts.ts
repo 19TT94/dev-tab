@@ -44,7 +44,10 @@ export function useContractMutations() {
   const queryClient = useQueryClient()
   const { user } = useAuth()
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['contracts'] })
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ['contracts'] })
+    queryClient.invalidateQueries({ queryKey: ['billing'] })
+  }
 
   // The database ends or reopens the previous contract through triggers.
   const create = useMutation({

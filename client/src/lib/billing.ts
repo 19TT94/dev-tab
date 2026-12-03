@@ -1,23 +1,18 @@
 // Utils
-import { resolveRate } from './utils'
+import { formatContractMonth } from './contracts'
+import { toDateInputValue } from './dateUtils'
+import { formatCurrency } from './utils'
 
 // Types
 import type {
   BillingTier,
   Client,
+  ClientContract,
   DraftLineItem,
+  Invoice,
   TimeEntryWithProject,
+  UnbilledMonth,
 } from '../types/database'
-
-export type ClientBillingInfo = Pick<
-  Client,
-  | 'retainer_enabled'
-  | 'retainer_hours_per_month'
-  | 'retainer_hourly_rate'
-  | 'retainer_overage_rate'
-  | 'default_hourly_rate'
-  | 'bill_in_15_min_increments'
->
 
 export interface BilledSegment {
   entry_id: string
@@ -31,13 +26,73 @@ export interface BilledSegment {
   tier: BillingTier
 }
 
+export type InvoicedPeriod = Pick<Invoice, 'client_id' | 'period_start' | 'period_end'>
+
+export interface BillingData {
+  contracts: ClientContract[]
+  unbilledMonths: Pick<UnbilledMonth, 'client_id' | 'month'>[]
+  invoices: InvoicedPeriod[]
+}
+
+export interface BillingInput extends BillingData {
+  /** Every billable entry in the whole months touched by the range: they share the allowance. */
+  entries: TimeEntryWithProject[]
+  /** Inclusive local dates, 'YYYY-MM-DD'. */
+  from: string
+  to: string
+  today?: string
+  clientId?: string
+  /** Narrows what is shown; a retainer shortfall belongs to no project, so it is left out. */
+  projectId?: string
+}
+
+export interface MonthSummary {
+  clientId: string
+  month: string
+  contract: ClientContract
+  /** Hours within the monthly allowance, or all hours when there is no limit. */
+  hoursUsed: number
+  overageHours: number
+  shortfallHours: number
+  amount: number
+  notBilled: boolean
+}
+
+export interface UsageSummary {
+  key: string
+  title: string
+  terms: string
+  usage: string
+  amount: number
+  /** Share of the monthly hours used, 0–100; null when there is no limit. */
+  usedPercent: number | null
+  overPercent: number
+}
+
+export interface BillingResult {
+  segments: Map<string, BilledSegment[]>
+  /** Entry ids with no contract covering their work date. */
+  uncovered: Set<string>
+  /** Entry ids in a month marked not billed. */
+  notBilled: Set<string>
+  months: MonthSummary[]
+  revenue: number
+}
+
+interface MonthBill {
+  clientId: string
+  month: string
+  contract: ClientContract
+  segments: BilledSegment[]
+  shortfallHours: number
+  notBilled: boolean
+}
+
 function roundMoney(value: number): number {
   return Math.round(value * 100) / 100
 }
 
-function roundHours(value: number): number {
-  return Math.round(value * 100) / 100
-}
+const roundHours = roundMoney
 
 const INCREMENT_SECONDS = 15 * 60
 const INCREMENT_GRACE_SECONDS = 2 * 60
@@ -49,109 +104,213 @@ export function roundToBillingIncrement(seconds: number): number {
   return Math.ceil(billable / INCREMENT_SECONDS) * INCREMENT_SECONDS
 }
 
-function billableSeconds(
-  entry: TimeEntryWithProject,
-  client?: ClientBillingInfo,
-): number {
-  return client?.bill_in_15_min_increments
-    ? roundToBillingIncrement(entry.duration_seconds)
-    : entry.duration_seconds
+/** The local calendar month of a timestamp or date, as 'YYYY-MM-01'. */
+export function monthOf(value: string): string {
+  const date = value.length === 10 ? value : toDateInputValue(new Date(value))
+  return `${date.slice(0, 7)}-01`
 }
 
-export function hasRetainerBilling(client: ClientBillingInfo): boolean {
-  return (
-    client.retainer_enabled &&
-    client.retainer_hours_per_month != null &&
-    client.retainer_hours_per_month > 0 &&
-    client.retainer_hourly_rate != null &&
-    client.retainer_overage_rate != null
+export function nextMonth(month: string): string {
+  const [year, value] = month.split('-').map(Number)
+  return new Date(Date.UTC(year, value, 1)).toISOString().slice(0, 10)
+}
+
+export function lastDayOfMonth(month: string): string {
+  const [year, value] = month.split('-').map(Number)
+  return new Date(Date.UTC(year, value, 0)).toISOString().slice(0, 10)
+}
+
+export function contractFor(
+  contracts: ClientContract[],
+  clientId: string,
+  month: string,
+): ClientContract | undefined {
+  return contracts.find(
+    (c) =>
+      c.client_id === clientId &&
+      c.start_month <= month &&
+      (c.end_month === null || month <= c.end_month),
   )
 }
 
-export function billTimeEntries(
-  entries: TimeEntryWithProject[],
-  client?: ClientBillingInfo,
-): BilledSegment[] {
-  const billable = entries.filter((entry) => entry.billable)
-  if (billable.length === 0) return []
-
-  if (client && hasRetainerBilling(client)) {
-    return billWithRetainer(billable, client)
-  }
-
-  return billable.map((entry) => {
-    const hours = billableSeconds(entry, client) / 3600
-    const rate = resolveRate(
-      entry.projects.hourly_rate,
-      entry.projects.clients.default_hourly_rate,
-    )
-
-    return {
-      entry_id: entry.id,
-      project_id: entry.project_id,
-      project_name: entry.projects.name,
-      entry_description: entry.description,
-      hours,
-      actual_hours: entry.duration_seconds / 3600,
-      rate,
-      amount: hours * rate,
-      tier: 'standard' as const,
-    }
-  })
+export function isMonthInvoiced(
+  invoices: InvoicedPeriod[],
+  clientId: string,
+  month: string,
+): boolean {
+  return invoices.some(
+    (i) =>
+      i.client_id === clientId &&
+      monthOf(i.period_start) <= month &&
+      month <= monthOf(i.period_end),
+  )
 }
 
-function billWithRetainer(
+/**
+ * Splits one month's entries across the allowance, earliest work first. On a
+ * month already charged, invoiced work keeps its place ahead of later additions.
+ */
+function priceMonth(
   entries: TimeEntryWithProject[],
-  client: ClientBillingInfo,
+  contract: ClientContract,
+  charged: boolean,
 ): BilledSegment[] {
-  const retainerHours = client.retainer_hours_per_month!
-  const retainerRate = client.retainer_hourly_rate!
-  const overageRate = client.retainer_overage_rate!
-  let retainerRemaining = retainerHours
-  const segments: BilledSegment[] = []
-
+  const added = (e: TimeEntryWithProject) => (charged && !e.invoice_id ? 1 : 0)
   const sorted = [...entries].sort(
     (a, b) =>
+      added(a) - added(b) ||
       new Date(a.started_at).getTime() - new Date(b.started_at).getTime(),
   )
+  let remaining = contract.monthly_hours ?? Infinity
+  const segments: BilledSegment[] = []
 
   for (const entry of sorted) {
-    const totalHours = billableSeconds(entry, client) / 3600
-    const actualHours = entry.duration_seconds / 3600
-    const retainerPortion = Math.min(totalHours, retainerRemaining)
-    const overagePortion = totalHours - retainerPortion
-    retainerRemaining -= retainerPortion
+    const total =
+      (contract.bill_in_15_min_increments
+        ? roundToBillingIncrement(entry.duration_seconds)
+        : entry.duration_seconds) / 3600
+    const within = Math.min(total, remaining)
+    remaining -= within
 
-    if (retainerPortion > 0) {
+    const add = (hours: number, rate: number, tier: BillingTier) => {
       segments.push({
         entry_id: entry.id,
         project_id: entry.project_id,
         project_name: entry.projects.name,
         entry_description: entry.description,
-        hours: retainerPortion,
-        actual_hours: actualHours * (retainerPortion / totalHours),
-        rate: retainerRate,
-        amount: retainerPortion * retainerRate,
-        tier: 'retainer',
+        hours,
+        actual_hours: (entry.duration_seconds / 3600) * (total ? hours / total : 1),
+        rate,
+        amount: hours * rate,
+        tier,
       })
     }
 
-    if (overagePortion > 0) {
-      segments.push({
-        entry_id: entry.id,
-        project_id: entry.project_id,
-        project_name: entry.projects.name,
-        entry_description: entry.description,
-        hours: overagePortion,
-        actual_hours: actualHours * (overagePortion / totalHours),
-        rate: overageRate,
-        amount: overagePortion * overageRate,
-        tier: 'overage',
-      })
+    // An entry rounded down to nothing still gets a segment, so it is invoiced.
+    if (within > 0 || total === 0) {
+      add(within, contract.rate, contract.monthly_hours == null ? 'standard' : 'retainer')
     }
+    if (total - within > 0) add(total - within, contract.overage_rate!, 'overage')
   }
 
   return segments
+}
+
+function billMonths(input: BillingInput) {
+  const today = input.today ?? toDateInputValue(new Date())
+  const firstMonth = monthOf(input.from)
+  const lastMonth = monthOf(input.to)
+  const uncovered = new Set<string>()
+  const notBilled = new Set<string>()
+
+  const byClientMonth = new Map<string, TimeEntryWithProject[]>()
+  for (const entry of input.entries) {
+    const clientId = entry.projects.client_id
+    const month = monthOf(entry.started_at)
+    if (!entry.billable || month < firstMonth || month > lastMonth) continue
+    if (input.clientId && clientId !== input.clientId) continue
+    const key = `${clientId}|${month}`
+    byClientMonth.set(key, [...(byClientMonth.get(key) ?? []), entry])
+  }
+
+  // Retainer months are owed even without time, once the month has started.
+  for (const contract of input.contracts) {
+    if (!contract.is_retainer) continue
+    if (input.clientId && contract.client_id !== input.clientId) continue
+    let month = contract.start_month > firstMonth ? contract.start_month : firstMonth
+    const end = [lastMonth, monthOf(today), contract.end_month ?? lastMonth].sort()[0]
+    for (; month <= end; month = nextMonth(month)) {
+      const key = `${contract.client_id}|${month}`
+      if (!byClientMonth.has(key)) byClientMonth.set(key, [])
+    }
+  }
+
+  const bills: MonthBill[] = []
+  for (const [key, entries] of byClientMonth) {
+    const [clientId, month] = key.split('|')
+    const contract = contractFor(input.contracts, clientId, month)
+    if (!contract) {
+      entries.forEach((e) => uncovered.add(e.id))
+      continue
+    }
+    const skipped = input.unbilledMonths.some(
+      (u) => u.client_id === clientId && u.month === month,
+    )
+    if (skipped) entries.forEach((e) => notBilled.add(e.id))
+    const segments = skipped
+      ? []
+      : priceMonth(entries, contract, isMonthInvoiced(input.invoices, clientId, month))
+
+    // The minimum applies only when the range reaches the end of the month (or today).
+    const monthEnd = lastDayOfMonth(month)
+    const owesMinimum =
+      contract.is_retainer &&
+      !skipped &&
+      month <= monthOf(today) &&
+      input.from <= month &&
+      input.to >= (today < monthEnd ? today : monthEnd)
+    const used = segments
+      .filter((s) => s.tier === 'retainer')
+      .reduce((sum, s) => sum + s.hours, 0)
+    const shortfallHours = owesMinimum ? roundHours(contract.monthly_hours! - used) : 0
+
+    bills.push({ clientId, month, contract, segments, shortfallHours, notBilled: skipped })
+  }
+
+  bills.sort((a, b) => a.month.localeCompare(b.month) || a.clientId.localeCompare(b.clientId))
+  return { bills, uncovered, notBilled }
+}
+
+/** Groups a month's segments and shortfall into the lines an invoice would carry. */
+function monthLines(bill: MonthBill, segments: BilledSegment[], shortfallHours: number) {
+  const groups = new Map<string, DraftLineItem>()
+
+  for (const segment of segments) {
+    const key = `${segment.project_id}:${segment.rate}:${segment.tier}`
+    const line = groups.get(key) ?? {
+      project_id: segment.project_id,
+      project_name: segment.project_name,
+      description: SUMMARY_LINE_ITEM_LABELS[segment.tier],
+      hours: 0,
+      actual_hours: 0,
+      rate: segment.rate,
+      amount: 0,
+      time_entry_ids: [],
+      tier: segment.tier,
+      contract_id: bill.contract.id,
+    }
+    line.hours += segment.hours
+    line.actual_hours += segment.actual_hours
+    line.amount += segment.amount
+    if (!line.time_entry_ids.includes(segment.entry_id)) {
+      line.time_entry_ids.push(segment.entry_id)
+    }
+    groups.set(key, line)
+  }
+
+  const lines = [...groups.values()].map((line) => ({
+    ...line,
+    hours: roundHours(line.hours),
+    actual_hours: roundHours(line.actual_hours),
+    amount: roundMoney(line.amount),
+  }))
+
+  if (shortfallHours > 0) {
+    lines.push({
+      project_id: null,
+      project_name: 'Retainer',
+      description: `Retainer minimum — ${formatContractMonth(bill.month)}`,
+      hours: shortfallHours,
+      actual_hours: 0,
+      rate: bill.contract.rate,
+      amount: roundMoney(shortfallHours * bill.contract.rate),
+      time_entry_ids: [],
+      tier: 'retainer',
+      contract_id: bill.contract.id,
+    })
+  }
+
+  return lines
 }
 
 const SUMMARY_LINE_ITEM_LABELS: Record<BillingTier, string> = {
@@ -160,56 +319,91 @@ const SUMMARY_LINE_ITEM_LABELS: Record<BillingTier, string> = {
   overage: 'Overage',
 }
 
-export function summaryLineItemDescription(tier: BillingTier): string {
-  return SUMMARY_LINE_ITEM_LABELS[tier]
-}
+const sumAmounts = (lines: { amount: number }[]) =>
+  roundMoney(lines.reduce((sum, line) => sum + line.amount, 0))
 
-export function segmentsToLineItems(segments: BilledSegment[]): DraftLineItem[] {
-  const groups = new Map<string, DraftLineItem>()
-
-  for (const segment of segments) {
-    const key = `${segment.project_id}:${segment.rate}:${segment.tier}`
-    const existing = groups.get(key)
-    if (existing) {
-      existing.hours += segment.hours
-      existing.actual_hours += segment.actual_hours
-      existing.amount += segment.amount
-      if (!existing.time_entry_ids.includes(segment.entry_id)) {
-        existing.time_entry_ids.push(segment.entry_id)
-      }
-    } else {
-      groups.set(key, {
-        project_id: segment.project_id,
-        project_name: segment.project_name,
-        description: summaryLineItemDescription(segment.tier),
-        hours: segment.hours,
-        actual_hours: segment.actual_hours,
-        rate: segment.rate,
-        amount: segment.amount,
-        time_entry_ids: [segment.entry_id],
-        tier: segment.tier,
-      })
-    }
+/** Prices a date range for reports and the dashboard, whether or not it was invoiced. */
+export function billPeriod(input: BillingInput): BillingResult {
+  const { bills, uncovered, notBilled } = billMonths(input)
+  const entryById = new Map(input.entries.map((e) => [e.id, e]))
+  const shown = (entryId: string) => {
+    const entry = entryById.get(entryId)!
+    const date = toDateInputValue(new Date(entry.started_at))
+    return (
+      date >= input.from &&
+      date <= input.to &&
+      (!input.projectId || entry.project_id === input.projectId)
+    )
   }
 
-  return Array.from(groups.values()).map((item) => ({
-    project_id: item.project_id,
-    project_name: item.project_name,
-    description: item.description,
-    hours: roundHours(item.hours),
-    actual_hours: roundHours(item.actual_hours),
-    rate: item.rate,
-    amount: roundMoney(item.amount),
-    time_entry_ids: item.time_entry_ids,
-    tier: item.tier,
-  }))
+  const segments = new Map<string, BilledSegment[]>()
+  const months: MonthSummary[] = []
+  let revenue = 0
+
+  for (const bill of bills) {
+    const visible = bill.segments.filter((s) => shown(s.entry_id))
+    for (const segment of visible) {
+      segments.set(segment.entry_id, [...(segments.get(segment.entry_id) ?? []), segment])
+    }
+    const shortfall = input.projectId ? 0 : bill.shortfallHours
+    const amount = sumAmounts(monthLines(bill, visible, shortfall))
+    revenue += amount
+
+    const hours = (overage: boolean) =>
+      roundHours(
+        visible
+          .filter((s) => (s.tier === 'overage') === overage)
+          .reduce((sum, s) => sum + s.hours, 0),
+      )
+    months.push({
+      clientId: bill.clientId,
+      month: bill.month,
+      contract: bill.contract,
+      hoursUsed: hours(false),
+      overageHours: hours(true),
+      shortfallHours: shortfall,
+      amount,
+      notBilled: bill.notBilled,
+    })
+  }
+
+  return {
+    segments,
+    uncovered: new Set([...uncovered].filter(shown)),
+    notBilled: new Set([...notBilled].filter(shown)),
+    months,
+    revenue: roundMoney(revenue),
+  }
 }
 
-export function groupEntriesIntoLineItems(
-  entries: TimeEntryWithProject[],
-  client?: ClientBillingInfo,
-): DraftLineItem[] {
-  return segmentsToLineItems(billTimeEntries(entries, client))
+/**
+ * Lines for a new invoice over whole months. Already invoiced entries still use
+ * up the allowance but are not billed again, and neither is a retainer minimum.
+ */
+export function draftInvoice(input: BillingInput): {
+  lines: DraftLineItem[]
+  uncovered: number
+  notBilled: number
+} {
+  const { bills, uncovered, notBilled } = billMonths(input)
+  const open = new Set(input.entries.filter((e) => !e.invoice_id).map((e) => e.id))
+
+  const lines = bills.flatMap((bill) => {
+    const paid =
+      bill.contract.is_retainer && isMonthInvoiced(input.invoices, bill.clientId, bill.month)
+    const segments = bill.segments.filter(
+      (s) => open.has(s.entry_id) && !(paid && s.tier === 'retainer'),
+    )
+    return monthLines(bill, segments, paid ? 0 : bill.shortfallHours)
+  })
+
+  const openCount = (ids: Set<string>) => [...ids].filter((id) => open.has(id)).length
+  return { lines, uncovered: openCount(uncovered), notBilled: openCount(notBilled) }
+}
+
+/** The whole months an entry query must cover to price a date range. */
+export function wholeMonths(from: string, to: string) {
+  return { startDate: monthOf(from), endDate: lastDayOfMonth(monthOf(to)) }
 }
 
 export function entryBillableAmount(
@@ -246,133 +440,46 @@ export function isOverageLineItem(item: {
   )
 }
 
-export interface RetainerUsageSummary {
-  clientId: string
-  clientName: string
-  allowanceHours: number
-  retainerHoursUsed: number
-  overageHoursUsed: number
-  retainerHoursRemaining: number
-  retainerRate: number
-  overageRate: number
+/** Old client settings, shown on the Clients page until #23 removes them. */
+export function hasRetainerBilling(
+  client: Pick<
+    Client,
+    'retainer_enabled' | 'retainer_hours_per_month' | 'retainer_hourly_rate' | 'retainer_overage_rate'
+  >,
+): boolean {
+  return (
+    client.retainer_enabled &&
+    client.retainer_hours_per_month != null &&
+    client.retainer_hours_per_month > 0 &&
+    client.retainer_hourly_rate != null &&
+    client.retainer_overage_rate != null
+  )
 }
 
-export function emptyRetainerSummary(
-  client: ClientBillingInfo & Pick<Client, 'id' | 'name'>,
-): RetainerUsageSummary | null {
-  if (!hasRetainerBilling(client)) return null
-
-  const allowanceHours = client.retainer_hours_per_month!
-
-  return {
-    clientId: client.id,
-    clientName: client.name,
-    allowanceHours,
-    retainerHoursUsed: 0,
-    overageHoursUsed: 0,
-    retainerHoursRemaining: allowanceHours,
-    retainerRate: client.retainer_hourly_rate!,
-    overageRate: client.retainer_overage_rate!,
-  }
-}
-
-export function summarizeRetainerUsage(
-  entries: TimeEntryWithProject[],
-): RetainerUsageSummary[] {
-  const byClient = new Map<string, TimeEntryWithProject[]>()
-
-  for (const entry of entries) {
-    if (!entry.billable) continue
-    const clientId = entry.projects.client_id
-    const group = byClient.get(clientId) ?? []
-    group.push(entry)
-    byClient.set(clientId, group)
-  }
-
-  const summaries: RetainerUsageSummary[] = []
-
-  for (const clientEntries of byClient.values()) {
-    const client = clientEntries[0].projects.clients
-    if (!hasRetainerBilling(client)) continue
-
-    const allowanceHours = client.retainer_hours_per_month!
-    const segments = billTimeEntries(clientEntries, client)
-
-    let retainerHoursUsed = 0
-    let overageHoursUsed = 0
-    for (const segment of segments) {
-      if (segment.tier === 'retainer') retainerHoursUsed += segment.hours
-      if (segment.tier === 'overage') overageHoursUsed += segment.hours
+/** One readable summary per client and month, for reports and the dashboard. */
+export function usageSummaries(
+  months: MonthSummary[],
+  clientName: (clientId: string) => string,
+): UsageSummary[] {
+  return months.map((m) => {
+    const { monthly_hours: limit, rate, overage_rate: overage, is_retainer } = m.contract
+    const terms = [`${formatCurrency(rate)}/hr`]
+    if (limit != null) {
+      terms.push(`${limit} hr/mo${is_retainer ? ' retainer' : ''}`, `${formatCurrency(overage!)}/hr over`)
     }
+    const used =
+      limit == null ? `${m.hoursUsed.toFixed(2)} hrs` : `${m.hoursUsed.toFixed(2)} of ${limit} hrs used`
+    const over = m.overageHours > 0 ? ` · ${m.overageHours.toFixed(2)} hrs over` : ''
+    const percent = (hours: number) => Math.min(100, (hours / limit!) * 100)
 
-    retainerHoursUsed = roundHours(retainerHoursUsed)
-    overageHoursUsed = roundHours(overageHoursUsed)
-
-    summaries.push({
-      clientId: client.id,
-      clientName: client.name,
-      allowanceHours,
-      retainerHoursUsed,
-      overageHoursUsed,
-      retainerHoursRemaining: roundHours(
-        Math.max(0, allowanceHours - retainerHoursUsed),
-      ),
-      retainerRate: client.retainer_hourly_rate!,
-      overageRate: client.retainer_overage_rate!,
-    })
-  }
-
-  return summaries.sort((a, b) => a.clientName.localeCompare(b.clientName))
-}
-
-export function totalRevenueFromEntries(
-  entries: TimeEntryWithProject[],
-): number {
-  const byClient = new Map<string, TimeEntryWithProject[]>()
-
-  for (const entry of entries) {
-    if (!entry.billable) continue
-    const clientId = entry.projects.client_id
-    const group = byClient.get(clientId) ?? []
-    group.push(entry)
-    byClient.set(clientId, group)
-  }
-
-  let revenue = 0
-  for (const clientEntries of byClient.values()) {
-    const client = clientEntries[0].projects.clients
-    revenue += billTimeEntries(clientEntries, client).reduce(
-      (sum, segment) => sum + segment.amount,
-      0,
-    )
-  }
-
-  return roundMoney(revenue)
-}
-
-export function billEntriesForReport(
-  entries: TimeEntryWithProject[],
-): Map<string, BilledSegment[]> {
-  const byClient = new Map<string, TimeEntryWithProject[]>()
-
-  for (const entry of entries) {
-    if (!entry.billable) continue
-    const clientId = entry.projects.client_id
-    const group = byClient.get(clientId) ?? []
-    group.push(entry)
-    byClient.set(clientId, group)
-  }
-
-  const segmentsByEntryId = new Map<string, BilledSegment[]>()
-
-  for (const clientEntries of byClient.values()) {
-    const client = clientEntries[0].projects.clients
-    for (const segment of billTimeEntries(clientEntries, client)) {
-      const existing = segmentsByEntryId.get(segment.entry_id) ?? []
-      existing.push(segment)
-      segmentsByEntryId.set(segment.entry_id, existing)
+    return {
+      key: `${m.clientId}|${m.month}`,
+      title: `${clientName(m.clientId)} — ${formatContractMonth(m.month)}`,
+      terms: terms.join(' · '),
+      usage: m.notBilled ? 'Not billed' : `${used}${over}`,
+      amount: m.amount,
+      usedPercent: limit == null ? null : percent(m.hoursUsed),
+      overPercent: limit == null ? 0 : percent(m.overageHours),
     }
-  }
-
-  return segmentsByEntryId
+  })
 }

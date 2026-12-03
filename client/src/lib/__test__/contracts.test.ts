@@ -21,7 +21,11 @@ const input = (overrides: Partial<ContractInput> = {}): ContractInput => ({
 const list = () => mockStore.getContracts('seed-client-1')
 
 describe('adding contracts', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    // These cases start from a client with no contracts.
+    mockStore.deleteContract('seed-contract-1')
+  })
 
   it('ends the running contract the month before the new one starts', () => {
     mockStore.createContract(input())
@@ -72,7 +76,11 @@ describe('validateContract', () => {
 })
 
 describe('locking', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    // These cases start from a client with no contracts.
+    mockStore.deleteContract('seed-contract-1')
+  })
 
   const priceInvoice = (contractId: string, periodEnd: string) => {
     const project = mockStore.getProjects(true).find((p) => p.client_id === 'seed-client-1')!
@@ -142,7 +150,11 @@ describe('locking', () => {
 })
 
 describe('review fixes', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    // These cases start from a client with no contracts.
+    mockStore.deleteContract('seed-contract-1')
+  })
 
   it.each(['June 2026-01', '2026-13-01', '2026-6-01'])('rejects start month %s', (start_month) => {
     expect(validateContract(input({ start_month }), [])).toMatch(/YYYY-MM/)

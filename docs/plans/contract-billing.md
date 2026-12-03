@@ -43,6 +43,7 @@ The database enforces: months are the 1st of a month, `end_month >= start_month`
 9. Project and client rates are not used.
 10. Saved invoices are never recalculated.
 11. During an unfinished retainer month, reports and the dashboard show the retainer minimum as the amount, with hours used out of the monthly hours.
+12. A retainer month can be marked **not billed**. It owes no minimum, shows no amount and creates no invoice.
 
 ## Invoicing
 
@@ -82,6 +83,7 @@ Some tracked time was imported from another tool and is not linked to an invoice
 8. An empty retainer month can be invoiced once, not twice.
 9. Reports summarize usage per contract and month, matching invoice amounts.
 10. The contracts screen creates and lists a client's contracts.
+11. A retainer month marked not billed owes nothing and cannot be invoiced.
 
 ## Issues
 
