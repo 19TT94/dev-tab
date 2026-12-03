@@ -42,7 +42,6 @@ describe('useClientMutations', () => {
 
     const created = await result.current.mutations.create.mutateAsync({
       name: 'Hook Client',
-      default_hourly_rate: 175,
     })
 
     expect(created.name).toBe('Hook Client')

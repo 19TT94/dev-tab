@@ -11,12 +11,6 @@ import type { ProjectWithClient } from '../types/database'
 export interface ProjectFormPayload {
   client_id: string
   name: string
-  hourly_rate: number | null
-}
-
-interface ProjectFormData {
-  name: string
-  hourly_rate: string
 }
 
 interface ProjectFormProps {
@@ -27,33 +21,17 @@ interface ProjectFormProps {
 }
 
 export const ProjectForm = ({ clientId, project, onSave, onCancel }: ProjectFormProps) => {
-  const { register, handleSubmit, formState: { isSubmitting } } = useForm<ProjectFormData>({
-    defaultValues: project
-      ? {
-          name: project.name,
-          hourly_rate: project.hourly_rate?.toString() ?? '',
-        }
-      : { name: '', hourly_rate: '' },
+  const { register, handleSubmit, formState: { isSubmitting } } = useForm<{ name: string }>({
+    defaultValues: { name: project?.name ?? '' },
   })
 
   const submit = handleSubmit(async (data) => {
-    await onSave({
-      client_id: clientId,
-      name: data.name,
-      hourly_rate: data.hourly_rate ? parseFloat(data.hourly_rate) : null,
-    })
+    await onSave({ client_id: clientId, name: data.name })
   })
 
   return (
     <FormStack onSubmit={submit}>
       <Input label="Project name" {...register('name', { required: true })} />
-      <Input
-        label="Hourly rate override ($, optional)"
-        type="number"
-        step="0.01"
-        min="0"
-        {...register('hourly_rate')}
-      />
       <ButtonRow>
         <Button type="submit" size="sm" disabled={isSubmitting}>
           {isSubmitting ? 'Saving...' : 'Save Project'}

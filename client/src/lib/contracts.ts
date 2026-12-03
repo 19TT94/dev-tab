@@ -1,5 +1,8 @@
+// Utils
+import { formatCurrency } from './utils'
+
 // Types
-import type { ContractInput, ContractWithUsage } from '../types/database'
+import type { ClientContract, ContractInput, ContractWithUsage } from '../types/database'
 
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-01$/
 
@@ -16,6 +19,18 @@ export function formatContractMonth(month: string): string {
     year: 'numeric',
     timeZone: 'UTC',
   })
+}
+
+export function describeTerms(contract: ClientContract): string {
+  const parts = [`${formatCurrency(contract.rate)}/hr`]
+  if (contract.monthly_hours != null) {
+    parts.push(
+      `${contract.monthly_hours} hr/mo${contract.is_retainer ? ' retainer' : ''}`,
+      `${formatCurrency(contract.overage_rate!)}/hr over`,
+    )
+  }
+  if (contract.bill_in_15_min_increments) parts.push('15-min increments')
+  return parts.join(' · ')
 }
 
 export function isContractLocked(contract: ContractWithUsage): boolean {

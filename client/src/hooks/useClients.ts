@@ -40,12 +40,6 @@ export function useClientMutations() {
       name: string
       email?: string
       address?: string
-      default_hourly_rate: number
-      retainer_enabled?: boolean
-      retainer_hours_per_month?: number | null
-      retainer_hourly_rate?: number | null
-      retainer_overage_rate?: number | null
-      bill_in_15_min_increments?: boolean
     }) => {
       if (isMockMode) return mockStore.createClient(input)
       const { data, error } = await supabase
@@ -65,12 +59,6 @@ export function useClientMutations() {
       name: string
       email?: string
       address?: string
-      default_hourly_rate: number
-      retainer_enabled?: boolean
-      retainer_hours_per_month?: number | null
-      retainer_hourly_rate?: number | null
-      retainer_overage_rate?: number | null
-      bill_in_15_min_increments?: boolean
     }) => {
       if (isMockMode) return mockStore.updateClient(input)
       const { id, ...rest } = input

@@ -72,9 +72,6 @@ export const ContractForm = ({ clientId, contract, error, onSave, onCancel }: Co
         <Checkbox {...register('bill_in_15_min_increments')} />
         Bill in 15-minute increments
       </CheckboxLabel>
-      <Text $size="xs" $color="muted">
-        Contracts are not used for billing yet.
-      </Text>
       {error && (
         <Text role="alert" $size="xs">
           {error}

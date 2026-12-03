@@ -14,7 +14,6 @@ import {
   formatInvoiceRate,
   formatWebsiteHref,
   generateInvoiceNumber,
-  resolveRate,
 } from '../utils'
 import { INVOICE_NUMBER_START } from '../config'
 
@@ -94,16 +93,6 @@ describe('formatDateTime', () => {
     const result = formatDateTime('2024-06-15T14:30:00.000Z')
     expect(result).toMatch(/Jun 15, 2024/)
     expect(result).toMatch(/\d/)
-  })
-})
-
-describe('resolveRate', () => {
-  it('uses project rate when set', () => {
-    expect(resolveRate(125, 100)).toBe(125)
-  })
-
-  it('falls back to client default rate', () => {
-    expect(resolveRate(null, 100)).toBe(100)
   })
 })
 

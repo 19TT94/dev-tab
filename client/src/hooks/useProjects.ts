@@ -21,7 +21,7 @@ export function useProjects(includeArchived = false) {
       let query = supabase
         .from('projects')
         .select(
-          '*, clients(id, name, default_hourly_rate, retainer_enabled, retainer_hours_per_month, retainer_hourly_rate, retainer_overage_rate, bill_in_15_min_increments)',
+          '*, clients(id, name, default_hourly_rate)',
         )
         .order('name')
 
@@ -47,7 +47,6 @@ export function useProjectMutations() {
     mutationFn: async (input: {
       client_id: string
       name: string
-      hourly_rate?: number | null
     }) => {
       if (isMockMode) return mockStore.createProject(input)
       const { data, error } = await supabase
@@ -65,7 +64,6 @@ export function useProjectMutations() {
     mutationFn: async (input: {
       id: string
       name: string
-      hourly_rate?: number | null
       archived?: boolean
     }) => {
       if (isMockMode) return mockStore.updateProject(input)

@@ -32,6 +32,14 @@ describe('ClientContracts', () => {
     expect(screen.getByText(/40 hr\/mo retainer/)).toBeInTheDocument()
   })
 
+  it('no longer says contracts are unused by billing', async () => {
+    renderWithProviders(<ClientContracts clientId="seed-client-1" />)
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Add Contract' }))
+
+    expect(screen.queryByText(/not used for billing/i)).not.toBeInTheDocument()
+  })
+
   it('explains the retainer option from the help icon', async () => {
     renderWithProviders(<ClientContracts clientId="seed-client-1" />)
     const user = userEvent.setup()
