@@ -8,6 +8,7 @@ import { useProjects, useProjectMutations } from '../hooks/useProjects'
 // Components
 import { ModalAddClient } from '../components/ModalAddClient'
 import { ModalAddProject } from '../components/ModalAddProject'
+import { ClientContracts } from '../components/ClientContracts'
 import { Button } from '../components/Button'
 import {
   ButtonRow,
@@ -183,6 +184,7 @@ const ClientsPage = () => {
 
                   {isExpanded && (
                     <ProjectsSection>
+                      <ClientContracts clientId={client.id} />
                       <ProjectsHeader>
                         <ProjectsTitle>Projects</ProjectsTitle>
                         <Button

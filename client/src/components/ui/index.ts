@@ -64,3 +64,4 @@ export {
   AuthSubtitle,
 } from './Spinner'
 export { Modal } from './Modal'
+export { Help } from './Help'

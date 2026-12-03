@@ -1,5 +1,6 @@
 // Utils
 import { INVOICE_NUMBER_START, MOCK_USER_ID } from './config'
+import { isNewestContract, previousMonth, validateContract } from './contracts'
 import { toIsoEndOfLocalDay, toIsoStartOfLocalDay } from './dateUtils'
 
 // Types
@@ -14,6 +15,9 @@ import type {
   ProjectWithClient,
   TimeEntry,
   TimeEntryWithProject,
+  ClientContract,
+  ContractInput,
+  ContractWithUsage,
 } from '../types/database'
 
 const STORAGE_KEY = 'personal-invoice-mock-data'
@@ -25,6 +29,7 @@ interface MockData {
   activeTimer: ActiveTimer | null
   invoices: Invoice[]
   invoiceLineItems: InvoiceLineItem[]
+  contracts?: ClientContract[]
 }
 
 function now() {
@@ -405,9 +410,89 @@ export const mockStore = {
     return data.clients[idx]
   },
 
+  getContracts(clientId: string): ContractWithUsage[] {
+    const data = load()
+    return (data.contracts ?? [])
+      .filter((c) => c.client_id === clientId)
+      .map((contract) => {
+        const last = data.invoiceLineItems
+          .filter((li) => li.contract_id === contract.id)
+          .map((li) => data.invoices.find((i) => i.id === li.invoice_id)!.period_end)
+          .sort()
+          .pop()
+        return { ...contract, last_priced_month: last ? `${last.slice(0, 7)}-01` : null }
+      })
+      .sort((a, b) => b.start_month.localeCompare(a.start_month))
+  },
+
+  createContract(input: ContractInput): ClientContract {
+    const problem = validateContract(input, mockStore.getContracts(input.client_id))
+    if (problem) throw new Error(problem)
+    const data = load()
+    const contracts = data.contracts ?? []
+    for (const c of contracts) {
+      if (c.client_id === input.client_id && c.end_month === null) {
+        c.end_month = previousMonth(input.start_month)
+      }
+    }
+    const contract: ClientContract = {
+      ...input,
+      id: id(),
+      user_id: MOCK_USER_ID,
+      end_month: null,
+      created_at: now(),
+    }
+    save({ ...data, contracts: [...contracts, contract] })
+    return contract
+  },
+
+  updateContract(contractId: string, input: ContractInput): void {
+    const existing = mockStore.getContracts(input.client_id)
+    const problem = validateContract(input, existing, contractId)
+    if (problem) throw new Error(problem)
+    const data = load()
+    const contracts = data.contracts ?? []
+    const contract = contracts.find((c) => c.id === contractId)
+    if (!contract) throw new Error('Contract not found')
+    const previous = contracts.find(
+      (c) =>
+        c.client_id === contract.client_id &&
+        c.end_month === previousMonth(contract.start_month),
+    )
+    if (previous) previous.end_month = previousMonth(input.start_month)
+    Object.assign(contract, input)
+    save({ ...data, contracts })
+  },
+
+  deleteContract(contractId: string): void {
+    const data = load()
+    const contracts = data.contracts ?? []
+    const contract = contracts.find((c) => c.id === contractId)
+    if (!contract) return
+    if (data.invoiceLineItems.some((li) => li.contract_id === contractId)) {
+      throw new Error('This contract is locked: invoices use it.')
+    }
+    if (!isNewestContract(
+      { ...contract, last_priced_month: null },
+      mockStore.getContracts(contract.client_id),
+    )) {
+      throw new Error('Only the newest contract can be deleted.')
+    }
+    if (contract.end_month === null) {
+      const previous = contracts.find(
+        (c) =>
+          c.client_id === contract.client_id &&
+          c.end_month === previousMonth(contract.start_month),
+      )
+      if (previous) previous.end_month = null
+    }
+    save({ ...data, contracts: contracts.filter((c) => c.id !== contractId) })
+  },
+
   deleteClient(clientId: string): void {
     const data = load()
     data.clients = data.clients.filter((c) => c.id !== clientId)
+    data.contracts = (data.contracts ?? []).filter((c) => c.client_id !== clientId)
     data.projects = data.projects.filter((p) => p.client_id !== clientId)
     save(data)
   },
@@ -677,6 +762,7 @@ export const mockStore = {
         actual_hours: li.actual_hours,
         rate: li.rate,
         amount: li.amount,
+        contract_id: li.contract_id ?? null,
       })
       for (const entryId of li.time_entry_ids) {
         const entry = data.timeEntries.find((e) => e.id === entryId)

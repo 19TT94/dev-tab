@@ -97,6 +97,7 @@ export function useInvoiceMutations() {
         actual_hours: li.actual_hours,
         rate: li.rate,
         amount: li.amount,
+        ...(li.contract_id && { contract_id: li.contract_id }),
       }))
 
       const { error: lineError } = await supabase
