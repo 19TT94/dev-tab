@@ -6,12 +6,6 @@ export interface Client {
   name: string
   email: string | null
   address: string | null
-  default_hourly_rate: number
-  retainer_enabled: boolean
-  retainer_hours_per_month: number | null
-  retainer_hourly_rate: number | null
-  retainer_overage_rate: number | null
-  bill_in_15_min_increments: boolean
   created_at: string
 }
 
@@ -20,12 +14,6 @@ export interface Project {
   user_id: string
   client_id: string
   name: string
-  hourly_rate: number | null
-  retainer_enabled: boolean
-  retainer_hours_per_month: number | null
-  retainer_hourly_rate: number | null
-  retainer_overage_rate: number | null
-  bill_in_15_min_increments: boolean
   archived: boolean
   created_at: string
 }
@@ -110,7 +98,7 @@ export interface InvoiceLineItem {
 }
 
 export interface ProjectWithClient extends Project {
-  clients: Pick<Client, 'id' | 'name' | 'default_hourly_rate'>
+  clients: Pick<Client, 'id' | 'name'>
 }
 
 export interface TimeEntryWithProject extends TimeEntry {

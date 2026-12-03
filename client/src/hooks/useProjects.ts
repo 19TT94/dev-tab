@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from './useAuth'
 
 // Utils
+import { PROJECT_COLUMNS, PROJECT_WITH_CLIENT } from '../lib/columns'
 import { isMockMode } from '../lib/config'
 import { mockStore } from '../lib/mockStore'
 import { supabase } from '../lib/supabase'
@@ -20,9 +21,7 @@ export function useProjects(includeArchived = false) {
       if (isMockMode) return mockStore.getProjects(includeArchived)
       let query = supabase
         .from('projects')
-        .select(
-          '*, clients(id, name, default_hourly_rate)',
-        )
+        .select(PROJECT_WITH_CLIENT)
         .order('name')
 
       if (!includeArchived) {
@@ -31,7 +30,8 @@ export function useProjects(includeArchived = false) {
 
       const { data, error } = await query
       if (error) throw error
-      return data as ProjectWithClient[]
+      // Untyped client: it guesses `clients` is a list, but each project has one.
+      return data as unknown as ProjectWithClient[]
     },
     enabled: !!user,
   })
@@ -52,7 +52,7 @@ export function useProjectMutations() {
       const { data, error } = await supabase
         .from('projects')
         .insert({ ...input, user_id: user!.id })
-        .select()
+        .select(PROJECT_COLUMNS)
         .single()
       if (error) throw error
       return data as Project
@@ -72,7 +72,7 @@ export function useProjectMutations() {
         .from('projects')
         .update(rest)
         .eq('id', id)
-        .select()
+        .select(PROJECT_COLUMNS)
         .single()
       if (error) throw error
       return data as Project

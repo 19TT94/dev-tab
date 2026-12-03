@@ -91,12 +91,6 @@ function createSeedData(): MockData {
       name: 'Company 1',
       email: 'billing@company1.example',
       address: '650 Leanna Dr, Arroyo Grande, CA 93420',
-      default_hourly_rate: 150,
-      retainer_enabled: true,
-      retainer_hours_per_month: 15,
-      retainer_hourly_rate: 150,
-      retainer_overage_rate: 175,
-      bill_in_15_min_increments: false,
       created_at: createdAt,
     },
     {
@@ -105,12 +99,6 @@ function createSeedData(): MockData {
       name: 'Company 2',
       email: null,
       address: null,
-      default_hourly_rate: 125,
-      retainer_enabled: false,
-      retainer_hours_per_month: null,
-      retainer_hourly_rate: null,
-      retainer_overage_rate: null,
-      bill_in_15_min_increments: false,
       created_at: createdAt,
     },
   ]
@@ -121,12 +109,6 @@ function createSeedData(): MockData {
       user_id: MOCK_USER_ID,
       client_id: client1Id,
       name: 'Website Redesign',
-      hourly_rate: null,
-      retainer_enabled: false,
-      retainer_hours_per_month: null,
-      retainer_hourly_rate: null,
-      retainer_overage_rate: null,
-      bill_in_15_min_increments: false,
       archived: false,
       created_at: createdAt,
     },
@@ -135,12 +117,6 @@ function createSeedData(): MockData {
       user_id: MOCK_USER_ID,
       client_id: client1Id,
       name: 'Internal Tools',
-      hourly_rate: 100,
-      retainer_enabled: false,
-      retainer_hours_per_month: null,
-      retainer_hourly_rate: null,
-      retainer_overage_rate: null,
-      bill_in_15_min_increments: false,
       archived: false,
       created_at: createdAt,
     },
@@ -149,12 +125,6 @@ function createSeedData(): MockData {
       user_id: MOCK_USER_ID,
       client_id: client2Id,
       name: 'MVP Development',
-      hourly_rate: null,
-      retainer_enabled: false,
-      retainer_hours_per_month: null,
-      retainer_hourly_rate: null,
-      retainer_overage_rate: null,
-      bill_in_15_min_increments: false,
       archived: false,
       created_at: createdAt,
     },
@@ -299,17 +269,12 @@ function createSeedData(): MockData {
 
 function normalizeClient(
   client: Partial<Client> &
-    Pick<Client, 'id' | 'user_id' | 'name' | 'default_hourly_rate' | 'created_at'>,
+    Pick<Client, 'id' | 'user_id' | 'name' | 'created_at'>,
 ): Client {
   return {
     ...client,
     email: client.email ?? null,
     address: client.address ?? null,
-    retainer_enabled: client.retainer_enabled ?? false,
-    retainer_hours_per_month: client.retainer_hours_per_month ?? null,
-    retainer_hourly_rate: client.retainer_hourly_rate ?? null,
-    retainer_overage_rate: client.retainer_overage_rate ?? null,
-    bill_in_15_min_increments: client.bill_in_15_min_increments ?? false,
   } as Client
 }
 
@@ -340,7 +305,6 @@ function withClient(project: Project, clients: Client[]): ProjectWithClient {
     clients: {
       id: client.id,
       name: client.name,
-      default_hourly_rate: client.default_hourly_rate,
     },
   }
 }
@@ -367,12 +331,6 @@ export const mockStore = {
     name: string
     email?: string
     address?: string
-    default_hourly_rate?: number
-    retainer_enabled?: boolean
-    retainer_hours_per_month?: number | null
-    retainer_hourly_rate?: number | null
-    retainer_overage_rate?: number | null
-    bill_in_15_min_increments?: boolean
   }): Client {
     const data = load()
     const client: Client = normalizeClient({
@@ -381,12 +339,6 @@ export const mockStore = {
       name: input.name,
       email: input.email ?? null,
       address: input.address ?? null,
-      default_hourly_rate: input.default_hourly_rate ?? 0,
-      retainer_enabled: input.retainer_enabled ?? false,
-      retainer_hours_per_month: input.retainer_hours_per_month ?? null,
-      retainer_hourly_rate: input.retainer_hourly_rate ?? null,
-      retainer_overage_rate: input.retainer_overage_rate ?? null,
-      bill_in_15_min_increments: input.bill_in_15_min_increments ?? false,
       created_at: now(),
     })
     data.clients.push(client)
@@ -399,12 +351,6 @@ export const mockStore = {
     name: string
     email?: string
     address?: string
-    default_hourly_rate?: number
-    retainer_enabled?: boolean
-    retainer_hours_per_month?: number | null
-    retainer_hourly_rate?: number | null
-    retainer_overage_rate?: number | null
-    bill_in_15_min_increments?: boolean
   }): Client {
     const data = load()
     const idx = data.clients.findIndex((c) => c.id === input.id)
@@ -549,7 +495,6 @@ export const mockStore = {
   createProject(input: {
     client_id: string
     name: string
-    hourly_rate?: number | null
   }): Project {
     const data = load()
     const project: Project = {
@@ -557,12 +502,6 @@ export const mockStore = {
       user_id: MOCK_USER_ID,
       client_id: input.client_id,
       name: input.name,
-      hourly_rate: input.hourly_rate ?? null,
-      retainer_enabled: false,
-      retainer_hours_per_month: null,
-      retainer_hourly_rate: null,
-      retainer_overage_rate: null,
-      bill_in_15_min_increments: false,
       archived: false,
       created_at: now(),
     }
@@ -574,7 +513,6 @@ export const mockStore = {
   updateProject(input: {
     id: string
     name: string
-    hourly_rate?: number | null
     archived?: boolean
   }): Project {
     const data = load()
