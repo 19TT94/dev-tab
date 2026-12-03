@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from './useAuth'
 
 // Utils
+import { CLIENT_COLUMNS } from '../lib/columns'
 import { isMockMode } from '../lib/config'
 import { mockStore } from '../lib/mockStore'
 import { supabase } from '../lib/supabase'
@@ -21,7 +22,7 @@ export function useInvoices() {
       if (isMockMode) return mockStore.getInvoices()
       const { data, error } = await supabase
         .from('invoices')
-        .select('*, clients(*)')
+        .select(`*, clients(${CLIENT_COLUMNS})`)
         .order('created_at', { ascending: false })
       if (error) throw error
       return data
@@ -40,7 +41,7 @@ export function useInvoice(id: string | undefined) {
       const { data, error } = await supabase
         .from('invoices')
         .select(
-          '*, clients(*), invoice_line_items(*, projects(id, name))',
+          `*, clients(${CLIENT_COLUMNS}), invoice_line_items(*, projects(id, name))`,
         )
         .eq('id', id!)
         .single()

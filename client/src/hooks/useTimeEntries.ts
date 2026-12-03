@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from './useAuth'
 
 // Utils
+import { PROJECT_WITH_CLIENT } from '../lib/columns'
 import { isMockMode } from '../lib/config'
 import { mockStore } from '../lib/mockStore'
 import { supabase } from '../lib/supabase'
@@ -31,7 +32,7 @@ export function useTimeEntries(filters: TimeEntryFilters = {}) {
       let query = supabase
         .from('time_entries')
         .select(
-          '*, projects(*, clients(id, name, default_hourly_rate))',
+          `*, projects(${PROJECT_WITH_CLIENT})`,
         )
         .order('started_at', { ascending: false })
 

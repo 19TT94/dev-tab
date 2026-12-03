@@ -19,24 +19,6 @@ describe('mockStore', () => {
     expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull()
   })
 
-  it('persists the 15-minute increment setting on clients', () => {
-    const created = mockStore.createClient({
-      name: 'Increment Client',
-      default_hourly_rate: 100,
-      bill_in_15_min_increments: true,
-    })
-    expect(mockStore.getClients().find((c) => c.id === created.id)!.bill_in_15_min_increments).toBe(true)
-
-    mockStore.updateClient({
-      id: created.id,
-      name: 'Increment Client',
-      default_hourly_rate: 100,
-      bill_in_15_min_increments: false,
-    })
-    expect(mockStore.getClients().find((c) => c.id === created.id)!.bill_in_15_min_increments).toBe(false)
-    expect(mockStore.getClients().find((c) => c.name === 'Company 2')!.bill_in_15_min_increments).toBe(false)
-  })
-
   it('stores original hours on invoice line items and leaves entries unchanged', () => {
     const client = mockStore.getClients()[0]
     const project = mockStore.getProjects(true).find((p) => p.client_id === client.id)!
@@ -73,7 +55,6 @@ describe('mockStore', () => {
   it('creates, updates, and deletes clients', () => {
     const created = mockStore.createClient({
       name: 'New Client',
-      default_hourly_rate: 200,
     })
     expect(created.name).toBe('New Client')
     expect(created.user_id).toBe(MOCK_USER_ID)
@@ -81,7 +62,6 @@ describe('mockStore', () => {
     const updated = mockStore.updateClient({
       id: created.id,
       name: 'Renamed Client',
-      default_hourly_rate: 225,
     })
     expect(updated.name).toBe('Renamed Client')
 
@@ -92,7 +72,6 @@ describe('mockStore', () => {
   it('creates projects and filters archived', () => {
     const client = mockStore.createClient({
       name: 'Project Client',
-      default_hourly_rate: 100,
     })
     const project = mockStore.createProject({
       client_id: client.id,

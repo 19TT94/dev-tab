@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from './useAuth'
 
 // Utils
+import { CLIENT_COLUMNS } from '../lib/columns'
 import { isMockMode } from '../lib/config'
 import { mockStore } from '../lib/mockStore'
 import { supabase } from '../lib/supabase'
@@ -20,7 +21,7 @@ export function useClients() {
       if (isMockMode) return mockStore.getClients()
       const { data, error } = await supabase
         .from('clients')
-        .select('*')
+        .select(CLIENT_COLUMNS)
         .order('name')
       if (error) throw error
       return data as Client[]
@@ -45,7 +46,7 @@ export function useClientMutations() {
       const { data, error } = await supabase
         .from('clients')
         .insert({ ...input, user_id: user!.id })
-        .select()
+        .select(CLIENT_COLUMNS)
         .single()
       if (error) throw error
       return data as Client
@@ -66,7 +67,7 @@ export function useClientMutations() {
         .from('clients')
         .update(rest)
         .eq('id', id)
-        .select()
+        .select(CLIENT_COLUMNS)
         .single()
       if (error) throw error
       return data as Client

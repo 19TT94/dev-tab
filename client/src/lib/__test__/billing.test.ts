@@ -22,7 +22,7 @@ const entry = (
     invoice_id: invoiceId,
     started_at: new Date(2026, month - 1, day, hour).toISOString(),
     duration_seconds: hours * 3600,
-    projects: { ...base.projects, id: projectId, name: projectId, hourly_rate: 999 },
+    projects: { ...base.projects, id: projectId, name: projectId },
   })
 }
 
