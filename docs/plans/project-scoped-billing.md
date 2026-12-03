@@ -74,7 +74,7 @@ Uninvoiced entries will use **new** project-level rules once the feature ships. 
 
 ### Production (Supabase)
 
-Production client data is not recorded here because this repository is public. Use [`export-production-billing.sql`](./export-production-billing.sql) to inspect it, and keep the output outside the repository.
+Production client data is not recorded here because this repository is public.
 
 ### Mock seed (reference example)
 
