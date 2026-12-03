@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import styled from 'styled-components'
 
 // Hooks
+import { useBillingData } from '../hooks/useBillingData'
+import { useClients } from '../hooks/useClients'
 import { useTimeEntries } from '../hooks/useTimeEntries'
 
 // Components
@@ -28,8 +30,9 @@ import {
 } from '../components/ui'
 
 // Utils
-import { billEntriesForReport } from '../lib/billing'
+import { billPeriod, usageSummaries } from '../lib/billing'
 import {
+  formatCurrency,
   formatDateTime,
   formatDuration,
   formatHours,
@@ -38,6 +41,7 @@ import {
 } from '../lib/utils'
 
 const Dashboard = () => {
+  const { data: clients = [] } = useClients()
   const [now, setNow] = useState(() => new Date())
 
   useEffect(() => {
@@ -81,10 +85,22 @@ const Dashboard = () => {
     endDate: today,
   })
 
-  const segmentsByEntryId = useMemo(
-    () => billEntriesForReport(monthEntries),
-    [monthEntries],
-  )
+  const billing = useBillingData()
+  const priced = billPeriod({
+    ...billing.data,
+    contracts: billing.isReady ? billing.data.contracts : [],
+    entries: billing.isReady ? monthEntries : [],
+    from: monthStart,
+    to: today,
+    today,
+  })
+  const segmentsByEntryId = priced.segments
+  // Retainer months owe their minimum, so show where each one stands.
+  const retainers = priced.months.filter((m) => m.contract.is_retainer)
+  const clientName = (id: string) =>
+    monthEntries.find((e) => e.projects.client_id === id)?.projects.clients.name ??
+    clients.find((c) => c.id === id)?.name ??
+    'Client'
 
   const totalSeconds = entries.reduce((sum, e) => sum + e.duration_seconds, 0)
   const weekTotalSeconds = weekEntries.reduce(
@@ -160,6 +176,18 @@ const Dashboard = () => {
             </List>
           )}
         </Card>
+
+        {billing.isError && (
+          <Text role="alert">Could not load contracts, so amounts are not shown correctly.</Text>
+        )}
+
+        {usageSummaries(retainers, clientName).map((usage) => (
+          <StatCard key={usage.key}>
+            <StatLabel>{usage.title}</StatLabel>
+            <StatValue>{formatCurrency(usage.amount)}</StatValue>
+            <MutedHint>{usage.usage}</MutedHint>
+          </StatCard>
+        ))}
 
         <Grid $cols={2}>
           <SummaryCard as={Link} to={weekFilterUrl}>

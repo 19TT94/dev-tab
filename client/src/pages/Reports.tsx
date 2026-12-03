@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import styled from 'styled-components'
 
 // Hooks
+import { useBillingData } from '../hooks/useBillingData'
 import { useClients } from '../hooks/useClients'
 import { useProjects } from '../hooks/useProjects'
 import { useTimeEntries } from '../hooks/useTimeEntries'
@@ -19,7 +20,6 @@ import {
   CheckboxLabel,
   Grid,
   MonoText,
-  MutedHint,
   PageContainer,
   PageStack,
   PageSubtitle,
@@ -33,13 +33,11 @@ import {
 
 // Utils
 import {
-  billEntriesForReport,
+  billPeriod,
   entryBillableAmount,
   entryHasOverage,
-  emptyRetainerSummary,
-  hasRetainerBilling,
-  summarizeRetainerUsage,
-  totalRevenueFromEntries,
+  usageSummaries,
+  wholeMonths,
 } from '../lib/billing'
 import { buildReportPdfData } from '../lib/reportPdf'
 import { sortRows, type SortDirection } from '../lib/tableUtils'
@@ -51,6 +49,7 @@ import {
   formatHours,
   toDateInputValue,
 } from '../lib/utils'
+import { toIsoEndOfLocalDay, toIsoStartOfLocalDay } from '../lib/dateUtils'
 
 // Types
 import type { TimeEntryWithProject } from '../types/database'
@@ -72,13 +71,43 @@ const ReportsPage = () => {
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
   const [previewOpen, setPreviewOpen] = useState(false)
 
-  const { data: entries = [], isLoading } = useTimeEntries({
+  const validRange = startDate !== '' && endDate !== '' && startDate <= endDate
+
+  // Whole months and every project: they share each contract's allowance.
+  const { data: monthEntries = [], isLoading } = useTimeEntries({
     clientId: clientId || undefined,
-    projectId: projectId || undefined,
-    startDate,
-    endDate,
-    billableOnly,
+    ...(validRange ? wholeMonths(startDate, endDate) : {}),
   })
+  const billing = useBillingData()
+
+  const entries = useMemo(() => {
+    const from = startDate ? toIsoStartOfLocalDay(startDate) : ''
+    const to = endDate ? toIsoEndOfLocalDay(endDate) : '9999'
+    return monthEntries.filter((entry) => {
+      const started = new Date(entry.started_at).toISOString()
+      return (
+        started >= from &&
+        started <= to &&
+        (!projectId || entry.project_id === projectId) &&
+        (!billableOnly || entry.billable)
+      )
+    })
+  }, [monthEntries, startDate, endDate, projectId, billableOnly])
+
+  const priced = useMemo(
+    () =>
+      billPeriod({
+        ...billing.data,
+        entries: validRange && billing.isReady ? monthEntries : [],
+        contracts: validRange ? billing.data.contracts : [],
+        from: validRange ? startDate : '2000-01-01',
+        to: validRange ? endDate : '2000-01-01',
+        clientId: clientId || undefined,
+        projectId: projectId || undefined,
+      }),
+    [billing.data, billing.isReady, validRange, monthEntries, startDate, endDate, clientId, projectId],
+  )
+  const segmentsByEntryId = priced.segments
 
   const summary = useMemo(() => {
     let totalSeconds = 0
@@ -91,35 +120,14 @@ const ReportsPage = () => {
       }
     }
 
-    return {
-      totalSeconds,
-      billableSeconds,
-      revenue: totalRevenueFromEntries(entries),
-    }
-  }, [entries])
+    return { totalSeconds, billableSeconds, revenue: priced.revenue }
+  }, [entries, priced])
 
-  const segmentsByEntryId = useMemo(
-    () => billEntriesForReport(entries),
-    [entries],
+  const summaries = useMemo(
+    () =>
+      usageSummaries(priced.months, (id) => clients.find((c) => c.id === id)?.name ?? 'Client'),
+    [priced, clients],
   )
-
-  const retainerSummaries = useMemo(() => {
-    const summaries = summarizeRetainerUsage(entries)
-
-    if (!clientId) return summaries
-
-    const client = clients.find((c) => c.id === clientId)
-    if (
-      client &&
-      hasRetainerBilling(client) &&
-      !summaries.some((summary) => summary.clientId === clientId)
-    ) {
-      const empty = emptyRetainerSummary(client)
-      if (empty) return [empty]
-    }
-
-    return summaries
-  }, [entries, clientId, clients])
 
   const clientOptions = [
     { value: '', label: 'All clients' },
@@ -180,7 +188,9 @@ const ReportsPage = () => {
         totalSeconds: summary.totalSeconds,
         billableSeconds: summary.billableSeconds,
         revenue: summary.revenue,
-        retainerSummaries,
+        usageSummaries: summaries,
+        uncovered: priced.uncovered,
+        notBilled: priced.notBilled,
       }),
     [
       sortedEntries,
@@ -193,7 +203,8 @@ const ReportsPage = () => {
       filteredProjects,
       billableOnly,
       summary,
-      retainerSummaries,
+      summaries,
+      priced,
     ],
   )
 
@@ -251,7 +262,13 @@ const ReportsPage = () => {
           return (
             <AmountCell>
               <Emphasis>
-                {entry.billable ? formatCurrency(amount) : '—'}
+                {!entry.billable
+                  ? '—'
+                  : priced.uncovered.has(entry.id)
+                    ? 'No contract'
+                    : priced.notBilled.has(entry.id)
+                      ? 'Not billed'
+                      : formatCurrency(amount)}
               </Emphasis>
               {entry.billable && (
                 <EntryOverageIndicator
@@ -265,7 +282,7 @@ const ReportsPage = () => {
         },
       },
     ],
-    [segmentsByEntryId],
+    [segmentsByEntryId, priced],
   )
 
   const exportCsv = () => {
@@ -291,7 +308,13 @@ const ReportsPage = () => {
         entry.billable ? 'Yes' : 'No',
         entry.billable && entryHasOverage(segments) ? 'Yes' : 'No',
         rateLabel,
-        entry.billable ? amount.toFixed(2) : '0',
+        priced.uncovered.has(entry.id)
+          ? 'No contract'
+          : priced.notBilled.has(entry.id)
+            ? 'Not billed'
+            : entry.billable
+              ? amount.toFixed(2)
+              : '0',
       ])
     }
 
@@ -345,73 +368,41 @@ const ReportsPage = () => {
           </Grid>
         </FilterCard>
 
-        {retainerSummaries.length > 0 && (
-          <RetainerStack>
-            {retainerSummaries.map((summary) => {
-              const retainerPct = Math.min(
-                100,
-                (summary.retainerHoursUsed / summary.allowanceHours) * 100,
-              )
-              const overagePct = Math.min(
-                100,
-                (summary.overageHoursUsed / summary.allowanceHours) * 100,
-              )
+        {billing.isError && (
+          <Text role="alert">Could not load contracts, so amounts are not shown correctly.</Text>
+        )}
 
-              return (
-                <RetainerCard key={summary.clientId}>
-                  <RetainerCardHeader>
-                    <div>
-                      <RetainerTitle>
-                        Monthly retainer
-                        {retainerSummaries.length > 1 && (
-                          <> — {summary.clientName}</>
-                        )}
-                      </RetainerTitle>
-                      <Text $size="xs" $color="muted">
-                        {formatHours(summary.allowanceHours * 3600)}/mo @{' '}
-                        {formatCurrency(summary.retainerRate)}/hr ·{' '}
-                        {formatCurrency(summary.overageRate)}/hr overage
-                      </Text>
-                    </div>
-                  </RetainerCardHeader>
-                  <RetainerCardBody>
+        {priced.uncovered.size > 0 && (
+          <Text role="status" $color="muted">
+            Billable entries with no contract (no amount): {priced.uncovered.size}
+          </Text>
+        )}
+
+        {summaries.length > 0 && (
+          <RetainerStack>
+            {summaries.map((usage) => (
+              <RetainerCard key={usage.key}>
+                <RetainerCardHeader>
+                  <RetainerTitle>{usage.title}</RetainerTitle>
+                  <Text $size="xs" $color="muted">
+                    {usage.terms}
+                  </Text>
+                </RetainerCardHeader>
+                <RetainerCardBody>
+                  {usage.usedPercent != null && (
                     <UsageBar>
-                      <UsageBarFill
-                        $variant="retainer"
-                        $width={retainerPct}
-                      />
-                      {summary.overageHoursUsed > 0 && (
-                        <UsageBarFill $variant="overage" $width={overagePct} />
+                      <UsageBarFill $variant="retainer" $width={usage.usedPercent} />
+                      {usage.overPercent > 0 && (
+                        <UsageBarFill $variant="overage" $width={usage.overPercent} />
                       )}
                     </UsageBar>
-                    <RetainerStats>
-                      <RetainerStat>
-                        <StatLabel>Retainer used</StatLabel>
-                        <CompactStatValue>
-                          {formatHours(summary.retainerHoursUsed * 3600)}
-                        </CompactStatValue>
-                      </RetainerStat>
-                      <RetainerStat>
-                        <StatLabel>Remaining</StatLabel>
-                        <CompactStatValue>
-                          {formatHours(summary.retainerHoursRemaining * 3600)}
-                        </CompactStatValue>
-                      </RetainerStat>
-                      <RetainerStat>
-                        <StatLabel>Overage</StatLabel>
-                        <CompactStatValue>
-                          {formatHours(summary.overageHoursUsed * 3600)}
-                        </CompactStatValue>
-                      </RetainerStat>
-                    </RetainerStats>
-                    <MutedHint>
-                      Based on billable entries in this date range, allocated
-                      chronologically. Overage badges match this allocation.
-                    </MutedHint>
-                  </RetainerCardBody>
-                </RetainerCard>
-              )
-            })}
+                  )}
+                  <Text>
+                    {usage.usage} · {formatCurrency(usage.amount)}
+                  </Text>
+                </RetainerCardBody>
+              </RetainerCard>
+            ))}
           </RetainerStack>
         )}
 
@@ -525,18 +516,6 @@ const UsageBarFill = styled.div<{
   width: ${({ $width }) => $width}%;
   background: ${({ $variant, theme }) =>
     $variant === 'retainer' ? theme.colors.primary : theme.colors.accent};
-`
-
-const RetainerStats = styled.div`
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1rem;
-`
-
-const RetainerStat = styled.div``
-
-const CompactStatValue = styled(StatValue)`
-  font-size: ${({ theme }) => theme.fontSizes.xl};
 `
 
 const ExportRow = styled.div`

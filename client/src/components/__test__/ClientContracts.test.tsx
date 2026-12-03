@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 // Components
@@ -10,7 +10,11 @@ import { mockStore } from '../../lib/mockStore'
 import { renderWithProviders } from '../../test/render'
 
 describe('ClientContracts', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    // These cases start from a client with no contracts.
+    mockStore.deleteContract('seed-contract-1')
+  })
 
   it('adds a contract and lists it as ongoing', async () => {
     renderWithProviders(<ClientContracts clientId="seed-client-1" />)
@@ -87,5 +91,14 @@ describe('ClientContracts', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Network unavailable')
     vi.restoreAllMocks()
+  })
+
+  it('marks a month as not billed', async () => {
+    renderWithProviders(<ClientContracts clientId="seed-client-1" />)
+
+    fireEvent.change(screen.getByLabelText('Month not billed'), { target: { value: '2026-03' } })
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Mark not billed' }))
+
+    expect(await screen.findByText('Mar 2026 · not billed')).toBeInTheDocument()
   })
 })

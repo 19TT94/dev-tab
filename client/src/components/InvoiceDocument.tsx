@@ -414,7 +414,7 @@ const LineItemRow = ({
 
   return (
     <View style={$isLast ? [styles.tableRow, styles.tableRowLast] : styles.tableRow}>
-      <Text style={styles.colService}>{item.projects.name}</Text>
+      <Text style={styles.colService}>{item.projects?.name ?? 'Retainer'}</Text>
       <View style={styles.colDescription}>
         {descriptionLines.length > 0 ? (
           descriptionLines.map((line, index) => (

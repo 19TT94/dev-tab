@@ -1,6 +1,5 @@
 // Types
-import type { Client, TimeEntryWithProject } from '../types/database'
-import type { ClientBillingInfo } from '../lib/billing'
+import type { Client, ClientContract, TimeEntryWithProject } from '../types/database'
 
 export function makeClient(overrides: Partial<Client> = {}): Client {
   return {
@@ -16,20 +15,6 @@ export function makeClient(overrides: Partial<Client> = {}): Client {
     retainer_overage_rate: null,
     bill_in_15_min_increments: false,
     created_at: '2024-01-01T00:00:00.000Z',
-    ...overrides,
-  }
-}
-
-export function makeRetainerClient(
-  overrides: Partial<Client> = {},
-): ClientBillingInfo {
-  return {
-    retainer_enabled: true,
-    retainer_hours_per_month: 10,
-    retainer_hourly_rate: 100,
-    retainer_overage_rate: 150,
-    bill_in_15_min_increments: false,
-    default_hourly_rate: 100,
     ...overrides,
   }
 }
@@ -67,13 +52,25 @@ export function makeTimeEntry(
         id: client.id,
         name: client.name,
         default_hourly_rate: client.default_hourly_rate,
-        retainer_enabled: client.retainer_enabled,
-        retainer_hours_per_month: client.retainer_hours_per_month,
-        retainer_hourly_rate: client.retainer_hourly_rate,
-        retainer_overage_rate: client.retainer_overage_rate,
-        bill_in_15_min_increments: client.bill_in_15_min_increments,
       },
     },
+    ...overrides,
+  }
+}
+
+export function makeContract(overrides: Partial<ClientContract> = {}): ClientContract {
+  return {
+    id: 'contract-1',
+    user_id: 'mock-user-id',
+    client_id: 'client-1',
+    start_month: '2026-06-01',
+    end_month: null,
+    is_retainer: false,
+    monthly_hours: null,
+    rate: 100,
+    overage_rate: null,
+    bill_in_15_min_increments: false,
+    created_at: '2024-01-01T00:00:00.000Z',
     ...overrides,
   }
 }

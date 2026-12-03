@@ -7,6 +7,7 @@ import { useContracts, useContractMutations } from '../hooks/useContracts'
 // Components
 import { Button } from './Button'
 import { ContractForm } from './ContractForm'
+import { UnbilledMonths } from './UnbilledMonths'
 import { ButtonRow, Modal, Text } from './ui'
 
 // Utils
@@ -117,6 +118,8 @@ export const ClientContracts = ({ clientId }: { clientId: string }) => {
           ))}
         </List>
       )}
+
+      <UnbilledMonths clientId={clientId} />
 
       <Modal
         open={editing !== undefined}

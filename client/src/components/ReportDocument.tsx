@@ -9,7 +9,7 @@ import {
 
 // Utils
 import { businessInfo } from '../lib/supabase'
-import { formatCurrency, formatHours } from '../lib/utils'
+import { formatCurrency } from '../lib/utils'
 
 // Types
 import type { ReportPdfData } from '../lib/reportPdf'
@@ -32,8 +32,8 @@ export const ReportDocument = ({ report }: { report: ReportPdfData }) => {
 
         <StatsRow report={report} />
 
-        {report.retainerSummaries.length > 0 ? (
-          <RetainerSection summaries={report.retainerSummaries} />
+        {report.usageSummaries.length > 0 ? (
+          <RetainerSection summaries={report.usageSummaries} />
         ) : null}
 
         <EntriesTable>
@@ -354,23 +354,17 @@ const StatsRow = ({ report }: { report: ReportPdfData }) => (
 const RetainerSection = ({
   summaries,
 }: {
-  summaries: ReportPdfData['retainerSummaries']
+  summaries: ReportPdfData['usageSummaries']
 }) => (
   <View style={styles.retainerSection}>
-    <Text style={styles.sectionLabel}>RETAINER USAGE</Text>
+    <Text style={styles.sectionLabel}>CONTRACT USAGE</Text>
     {summaries.map((summary) => (
-      <View key={summary.clientId} style={styles.retainerCard}>
-        <Text style={styles.retainerTitle}>{summary.clientName}</Text>
+      <View key={summary.key} style={styles.retainerCard}>
+        <Text style={styles.retainerTitle}>{summary.title}</Text>
         <Text style={styles.retainerLine}>
-          Retainer used: {formatHours(summary.retainerHoursUsed * 3600)} /{' '}
-          {formatHours(summary.allowanceHours * 3600)} · Remaining:{' '}
-          {formatHours(summary.retainerHoursRemaining * 3600)} · Overage:{' '}
-          {formatHours(summary.overageHoursUsed * 3600)}
+          {summary.usage} · {formatCurrency(summary.amount)}
         </Text>
-        <Text style={styles.retainerLine}>
-          {formatCurrency(summary.retainerRate)}/hr retainer ·{' '}
-          {formatCurrency(summary.overageRate)}/hr overage
-        </Text>
+        <Text style={styles.retainerLine}>{summary.terms}</Text>
       </View>
     ))}
   </View>

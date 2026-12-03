@@ -48,7 +48,8 @@ describe('buildReportPdfData', () => {
       totalSeconds: 7200,
       billableSeconds: 7200,
       revenue: 200,
-      retainerSummaries: [],
+      usageSummaries: [],
+
     })
 
     expect(report.periodStart).toBe('06/01/2024')

@@ -87,10 +87,19 @@ export type ContractWithUsage = ClientContract & {
   last_priced_month: string | null
 }
 
+/** A retainer month that owes nothing. */
+export interface UnbilledMonth {
+  id: string
+  user_id: string
+  client_id: string
+  month: string
+}
+
 export interface InvoiceLineItem {
   id: string
   invoice_id: string
-  project_id: string
+  /** Null on a retainer minimum line. */
+  project_id: string | null
   description: string
   hours: number
   /** Original tracked hours before any billing increment rounding; null on older rows. */
@@ -101,17 +110,7 @@ export interface InvoiceLineItem {
 }
 
 export interface ProjectWithClient extends Project {
-  clients: Pick<
-    Client,
-    | 'id'
-    | 'name'
-    | 'default_hourly_rate'
-    | 'retainer_enabled'
-    | 'retainer_hours_per_month'
-    | 'retainer_hourly_rate'
-    | 'retainer_overage_rate'
-    | 'bill_in_15_min_increments'
-  >
+  clients: Pick<Client, 'id' | 'name' | 'default_hourly_rate'>
 }
 
 export interface TimeEntryWithProject extends TimeEntry {
@@ -121,14 +120,14 @@ export interface TimeEntryWithProject extends TimeEntry {
 export interface InvoiceWithDetails extends Invoice {
   clients: Client
   invoice_line_items: (InvoiceLineItem & {
-    projects: Pick<Project, 'id' | 'name'>
+    projects: Pick<Project, 'id' | 'name'> | null
   })[]
 }
 
 export type BillingTier = 'standard' | 'retainer' | 'overage'
 
 export interface DraftLineItem {
-  project_id: string
+  project_id: string | null
   project_name: string
   description: string
   hours: number
@@ -137,6 +136,5 @@ export interface DraftLineItem {
   amount: number
   time_entry_ids: string[]
   tier: BillingTier
-  /** Set once billing prices lines from contracts. */
   contract_id?: string
 }
