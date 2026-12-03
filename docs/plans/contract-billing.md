@@ -20,7 +20,8 @@ New table `client_contracts`:
 | `end_month` | First day of the last month covered; null while running |
 | `is_retainer` | Retainer contracts bill the monthly hours as a minimum |
 | `monthly_hours` | Hour limit per month; null for no limit |
-| `rate` | Rate up to the limit |
+| `rate` | Rate up to the limit; 0 on a flat-fee contract |
+| `flat_fee` | Monthly price covering the retainer hours; null when priced by the hour |
 | `overage_rate` | Rate above the limit; required when there is a limit |
 | `bill_in_15_min_increments` | Rounding rule from the existing increment feature |
 
@@ -44,6 +45,9 @@ The database enforces: months are the 1st of a month, `end_month >= start_month`
 10. Saved invoices are never recalculated.
 11. During an unfinished retainer month, reports and the dashboard show the retainer minimum as the amount, with hours used out of the monthly hours.
 12. A retainer month can be marked **not billed**. It owes no minimum, shows no amount and creates no invoice.
+13. A **flat-fee** retainer owes its fee each month, used or not, as one line naming the month and the included hours. Hours above the monthly hours bill at the overage rate.
+14. A retainer is invoiced from the 1st of its month; overage goes on a later invoice for the same month. An invoice with a retainer's overage also claims the month's covered entries, at no charge, so no hour is billed twice.
+15. Reports show hours covered by a flat fee as **Included**. The client report PDF totals only the amounts on its rows.
 
 ## Invoicing
 

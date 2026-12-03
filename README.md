@@ -80,7 +80,7 @@ The included [`client/netlify.toml`](client/netlify.toml) handles SPA routing an
 ## Usage workflow
 
 1. **Add clients** — name, email, and address
-2. **Add a contract** — on the client: start month, rate, and optionally monthly hours with an overage rate, a retainer, and 15-minute increments
+2. **Add a contract** — on the client: start month, rate, and optionally monthly hours with an overage rate, a retainer, a flat monthly fee, and 15-minute increments
 3. **Add projects** — create projects under each client
 4. **Track time** — use the dashboard timer or add manual entries
 5. **Review reports** — filter and export time data
@@ -93,6 +93,7 @@ Billing terms come from the client's contract, not from the client or project.
 - A contract covers whole calendar months and runs until the next one starts. Time is priced by the contract in effect on its work date.
 - Monthly hours are shared by all of the client's projects, reset each month, and do not roll over. Hours above them bill at the overage rate.
 - A **retainer** bills its monthly hours even if unused. A month can be marked **not billed** (under the client's contracts) so nothing is owed for it.
+- A **flat-fee** retainer charges one monthly price covering its hours; only hours above them bill by the hour. Reports show the covered hours as "Included".
 - Time with no contract is flagged, has no amount, and cannot be invoiced.
 - A contract locks once an invoice uses it; add a new contract to change terms. Saved invoices are never recalculated.
 - The report PDF is meant for the client: it leaves out contract terms and usage, and its total is the sum of its rows, so it does not include an unused retainer minimum.

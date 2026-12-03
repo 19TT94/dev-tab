@@ -22,8 +22,15 @@ export function formatContractMonth(month: string): string {
 }
 
 export function describeTerms(contract: ClientContract): string {
-  const parts = [`${formatCurrency(contract.rate)}/hr`]
-  if (contract.monthly_hours != null) {
+  const flat = contract.flat_fee != null
+  const parts = flat
+    ? [
+        `${formatCurrency(contract.flat_fee!)}/mo flat`,
+        `${contract.monthly_hours} hrs included`,
+        `${formatCurrency(contract.overage_rate!)}/hr over`,
+      ]
+    : [`${formatCurrency(contract.rate)}/hr`]
+  if (!flat && contract.monthly_hours != null) {
     parts.push(
       `${contract.monthly_hours} hr/mo${contract.is_retainer ? ' retainer' : ''}`,
       `${formatCurrency(contract.overage_rate!)}/hr over`,
@@ -65,8 +72,10 @@ export function validateContract(
   if (!input.start_month) return 'Choose a start month.'
   // Browsers without a month picker give a free text field.
   if (!MONTH_PATTERN.test(input.start_month)) return 'Enter the start month as YYYY-MM.'
+  const fee = input.flat_fee
+  if (fee != null && !Number.isFinite(fee)) return 'Enter a monthly fee.'
   if (!Number.isFinite(input.rate)) return 'Enter a rate.'
-  if (input.rate < 0 || (overage ?? 0) < 0) return 'Rates cannot be negative.'
+  if (input.rate < 0 || (fee ?? 0) < 0 || (overage ?? 0) < 0) return 'Rates cannot be negative.'
   if (input.is_retainer && hours == null) return 'A retainer needs retainer hours.'
   if (hours != null && hours <= 0) return 'Retainer hours must be more than 0.'
   if (hours != null && overage == null) return 'Retainer hours need an overage rate.'

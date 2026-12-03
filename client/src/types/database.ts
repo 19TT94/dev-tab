@@ -62,7 +62,10 @@ export interface ClientContract {
   end_month: string | null
   is_retainer: boolean
   monthly_hours: number | null
+  /** 0 on a flat-fee contract. */
   rate: number
+  /** Monthly price covering the retainer hours; null or absent when priced by the hour. */
+  flat_fee?: number | null
   overage_rate: number | null
   bill_in_15_min_increments: boolean
   created_at: string
