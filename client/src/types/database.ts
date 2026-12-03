@@ -65,6 +65,28 @@ export interface Invoice {
   created_at: string
 }
 
+export interface ClientContract {
+  id: string
+  user_id: string
+  client_id: string
+  start_month: string
+  /** First day of the last month covered; null while running. */
+  end_month: string | null
+  is_retainer: boolean
+  monthly_hours: number | null
+  rate: number
+  overage_rate: number | null
+  bill_in_15_min_increments: boolean
+  created_at: string
+}
+
+export type ContractInput = Omit<ClientContract, 'id' | 'user_id' | 'created_at' | 'end_month'>
+
+export type ContractWithUsage = ClientContract & {
+  /** Latest month an invoice was priced from this contract. */
+  last_priced_month: string | null
+}
+
 export interface InvoiceLineItem {
   id: string
   invoice_id: string
@@ -75,6 +97,7 @@ export interface InvoiceLineItem {
   actual_hours: number | null
   rate: number
   amount: number
+  contract_id?: string | null
 }
 
 export interface ProjectWithClient extends Project {
@@ -114,4 +137,6 @@ export interface DraftLineItem {
   amount: number
   time_entry_ids: string[]
   tier: BillingTier
+  /** Set once billing prices lines from contracts. */
+  contract_id?: string
 }
