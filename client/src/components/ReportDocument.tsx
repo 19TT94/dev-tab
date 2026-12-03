@@ -9,7 +9,6 @@ import {
 
 // Utils
 import { businessInfo } from '../lib/supabase'
-import { formatCurrency } from '../lib/utils'
 
 // Types
 import type { ReportPdfData } from '../lib/reportPdf'
@@ -31,10 +30,6 @@ export const ReportDocument = ({ report }: { report: ReportPdfData }) => {
         <FilterSection report={report} />
 
         <StatsRow report={report} />
-
-        {report.usageSummaries.length > 0 ? (
-          <RetainerSection summaries={report.usageSummaries} />
-        ) : null}
 
         <EntriesTable>
           <TableHeaderRow>
@@ -192,27 +187,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: colors.secondary,
   },
-  retainerSection: {
-    marginBottom: 18,
-  },
-  retainerCard: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: BORDER_RADIUS,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    marginBottom: 8,
-  },
-  retainerTitle: {
-    fontSize: 10,
-    fontWeight: 'bold',
-    marginBottom: 4,
-  },
-  retainerLine: {
-    fontSize: 9.5,
-    lineHeight: 1.5,
-    color: colors.muted,
-  },
   table: {
     borderWidth: 1,
     borderColor: colors.secondary,
@@ -348,25 +322,6 @@ const StatsRow = ({ report }: { report: ReportPdfData }) => (
       <Text style={styles.statLabel}>EST. REVENUE</Text>
       <Text style={styles.statValue}>{report.revenue}</Text>
     </View>
-  </View>
-)
-
-const RetainerSection = ({
-  summaries,
-}: {
-  summaries: ReportPdfData['usageSummaries']
-}) => (
-  <View style={styles.retainerSection}>
-    <Text style={styles.sectionLabel}>CONTRACT USAGE</Text>
-    {summaries.map((summary) => (
-      <View key={summary.key} style={styles.retainerCard}>
-        <Text style={styles.retainerTitle}>{summary.title}</Text>
-        <Text style={styles.retainerLine}>
-          {summary.usage} · {formatCurrency(summary.amount)}
-        </Text>
-        <Text style={styles.retainerLine}>{summary.terms}</Text>
-      </View>
-    ))}
   </View>
 )
 

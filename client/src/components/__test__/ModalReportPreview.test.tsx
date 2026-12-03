@@ -41,8 +41,6 @@ function makeReport(): ReportPdfData {
     totalHours: '2.00',
     billableHours: '2.00',
     revenue: '$200.00',
-    usageSummaries: [],
-      uncoveredCount: 0,
     entries: [],
   }
 }
