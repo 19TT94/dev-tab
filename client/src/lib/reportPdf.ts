@@ -1,5 +1,5 @@
 // Utils
-import { entryBillableAmount } from './billing'
+import { entryBillableAmount, isIncluded } from './billing'
 import {
   formatCurrency,
   formatDate,
@@ -90,7 +90,12 @@ export function buildReportPdfData(input: {
         description: entry.description?.trim() ?? '',
         date: formatDate(entry.started_at),
         duration: formatDuration(entry.duration_seconds),
-        amount: entry.billable && segments.length > 0 ? formatCurrency(amount) : '—',
+        amount:
+          !entry.billable || segments.length === 0
+            ? '—'
+            : isIncluded(segments)
+              ? 'Included'
+              : formatCurrency(amount),
       }
     }),
   }

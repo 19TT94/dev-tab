@@ -1,5 +1,5 @@
 // Utils
-import { formatContractMonth } from './contracts'
+import { describeTerms, formatContractMonth } from './contracts'
 import { toDateInputValue } from './dateUtils'
 import { formatCurrency } from './utils'
 
@@ -23,6 +23,8 @@ export interface BilledSegment {
   rate: number
   amount: number
   tier: BillingTier
+  /** Covered by a flat fee, so the hours carry no amount of their own. */
+  included?: boolean
 }
 
 export type InvoicedPeriod = Pick<Invoice, 'client_id' | 'period_start' | 'period_end'>
@@ -84,6 +86,8 @@ interface MonthBill {
   contract: ClientContract
   segments: BilledSegment[]
   shortfallHours: number
+  /** A flat fee owed for this month; 0 otherwise. */
+  fee: number
   notBilled: boolean
 }
 
@@ -182,6 +186,7 @@ function priceMonth(
         rate,
         amount: hours * rate,
         tier,
+        ...(contract.flat_fee != null && tier === 'retainer' && { included: true }),
       })
     }
 
@@ -251,9 +256,11 @@ function billMonths(input: BillingInput) {
     const used = segments
       .filter((s) => s.tier === 'retainer')
       .reduce((sum, s) => sum + s.hours, 0)
-    const shortfallHours = owesMinimum ? roundHours(contract.monthly_hours! - used) : 0
+    const flat = contract.flat_fee != null
+    const shortfallHours = owesMinimum && !flat ? roundHours(contract.monthly_hours! - used) : 0
+    const fee = owesMinimum && flat ? contract.flat_fee! : 0
 
-    bills.push({ clientId, month, contract, segments, shortfallHours, notBilled: skipped })
+    bills.push({ clientId, month, contract, segments, shortfallHours, fee, notBilled: skipped })
   }
 
   bills.sort((a, b) => a.month.localeCompare(b.month) || a.clientId.localeCompare(b.clientId))
@@ -261,10 +268,16 @@ function billMonths(input: BillingInput) {
 }
 
 /** Groups a month's segments and shortfall into the lines an invoice would carry. */
-function monthLines(bill: MonthBill, segments: BilledSegment[], shortfallHours: number) {
+function monthLines(
+  bill: MonthBill,
+  segments: BilledSegment[],
+  shortfallHours: number,
+  fee: number,
+) {
   const groups = new Map<string, DraftLineItem>()
 
   for (const segment of segments) {
+    if (segment.included) continue
     const key = `${segment.project_id}:${segment.rate}:${segment.tier}`
     const line = groups.get(key) ?? {
       project_id: segment.project_id,
@@ -293,6 +306,21 @@ function monthLines(bill: MonthBill, segments: BilledSegment[], shortfallHours: 
     actual_hours: roundHours(line.actual_hours),
     amount: roundMoney(line.amount),
   }))
+
+  if (fee > 0) {
+    lines.unshift({
+      project_id: null,
+      project_name: 'Retainer',
+      description: `Retainer — ${formatContractMonth(bill.month)} (includes ${bill.contract.monthly_hours} hours)`,
+      hours: 1,
+      actual_hours: 0,
+      rate: fee,
+      amount: fee,
+      time_entry_ids: [],
+      tier: 'retainer',
+      contract_id: bill.contract.id,
+    })
+  }
 
   if (shortfallHours > 0) {
     lines.push({
@@ -345,7 +373,8 @@ export function billPeriod(input: BillingInput): BillingResult {
       segments.set(segment.entry_id, [...(segments.get(segment.entry_id) ?? []), segment])
     }
     const shortfall = input.projectId ? 0 : bill.shortfallHours
-    const amount = sumAmounts(monthLines(bill, visible, shortfall))
+    const fee = input.projectId ? 0 : bill.fee
+    const amount = sumAmounts(monthLines(bill, visible, shortfall, fee))
     revenue += amount
 
     const hours = (overage: boolean) =>
@@ -393,7 +422,19 @@ export function draftInvoice(input: BillingInput): {
     const segments = bill.segments.filter(
       (s) => open.has(s.entry_id) && !(paid && s.tier === 'retainer'),
     )
-    return monthLines(bill, segments, paid ? 0 : bill.shortfallHours)
+    const lines = monthLines(bill, segments, paid ? 0 : bill.shortfallHours, paid ? 0 : bill.fee)
+
+    // A retainer's overage invoice also claims the covered work. Left open, it would
+    // fall behind the invoiced entries next time and be billed as overage again.
+    const overage = lines.find((line) => line.tier === 'overage')
+    if (overage && bill.contract.is_retainer) {
+      const claimed = new Set(lines.flatMap((line) => line.time_entry_ids))
+      const covered = new Set(
+        bill.segments.map((s) => s.entry_id).filter((id) => open.has(id) && !claimed.has(id)),
+      )
+      overage.time_entry_ids.push(...covered)
+    }
+    return lines
   })
 
   const openCount = (ids: Set<string>) => [...ids].filter((id) => open.has(id)).length
@@ -414,6 +455,11 @@ export function entryBillableAmount(
       .filter((segment) => segment.entry_id === entry.id)
       .reduce((sum, segment) => sum + segment.amount, 0),
   )
+}
+
+/** True when a flat fee covers all of an entry's hours. */
+export function isIncluded(segments: BilledSegment[]): boolean {
+  return segments.length > 0 && segments.every((segment) => segment.included)
 }
 
 export function entryHasOverage(segments: BilledSegment[]): boolean {
@@ -447,7 +493,7 @@ export function usageSummaries(
   return months.map((m) => {
     const { monthly_hours: limit, rate, overage_rate: overage, is_retainer } = m.contract
     const terms = [`${formatCurrency(rate)}/hr`]
-    if (limit != null) {
+    if (m.contract.flat_fee == null && limit != null) {
       terms.push(`${limit} hr/mo${is_retainer ? ' retainer' : ''}`, `${formatCurrency(overage!)}/hr over`)
     }
     const used =
@@ -458,7 +504,7 @@ export function usageSummaries(
     return {
       key: `${m.clientId}|${m.month}`,
       title: `${clientName(m.clientId)} — ${formatContractMonth(m.month)}`,
-      terms: terms.join(' · '),
+      terms: m.contract.flat_fee != null ? describeTerms(m.contract) : terms.join(' · '),
       usage: m.notBilled ? 'Not billed' : `${used}${over}`,
       amount: m.amount,
       usedPercent: limit == null ? null : percent(m.hoursUsed),

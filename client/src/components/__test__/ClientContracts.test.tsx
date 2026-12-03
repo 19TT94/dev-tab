@@ -110,3 +110,45 @@ describe('ClientContracts', () => {
     expect(await screen.findByText('Mar 2026 · not billed')).toBeInTheDocument()
   })
 })
+
+describe('ClientContracts flat fee', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    mockStore.deleteContract('seed-contract-1')
+  })
+
+  const openForm = async () => {
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Add Contract' }))
+    await user.type(screen.getByLabelText('Start month'), '2026-06')
+    await user.click(screen.getByLabelText('Flat monthly fee'))
+    return user
+  }
+
+  it('6. saves a flat fee without asking for an hourly rate, and can edit it', async () => {
+    renderWithProviders(<ClientContracts clientId="seed-client-1" />)
+    const user = await openForm()
+
+    expect(screen.queryByLabelText('Rate ($/hr)')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Monthly fee ($)'), '1000')
+    await user.type(screen.getByLabelText('Retainer Hours (Monthly)'), '6')
+    await user.type(screen.getByLabelText('Overage rate ($/hr)'), '200')
+    await user.click(screen.getByRole('button', { name: 'Save Contract' }))
+
+    expect(
+      await screen.findByText('$1,000.00/mo flat · 6 hrs included · $200.00/hr over'),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.getByLabelText('Flat monthly fee')).toBeChecked()
+    expect(screen.getByLabelText('Monthly fee ($)')).toHaveValue(1000)
+  })
+
+  it('6. rejects a flat fee with no amount', async () => {
+    renderWithProviders(<ClientContracts clientId="seed-client-1" />)
+    const user = await openForm()
+
+    await user.click(screen.getByRole('button', { name: 'Save Contract' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a monthly fee.')
+  })
+})

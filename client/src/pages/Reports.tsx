@@ -36,6 +36,7 @@ import {
   billPeriod,
   entryBillableAmount,
   entryHasOverage,
+  isIncluded,
   usageSummaries,
   wholeMonths,
 } from '../lib/billing'
@@ -262,7 +263,9 @@ const ReportsPage = () => {
                     ? 'No contract'
                     : priced.notBilled.has(entry.id)
                       ? 'Not billed'
-                      : formatCurrency(amount)}
+                      : isIncluded(segments)
+                        ? 'Included'
+                        : formatCurrency(amount)}
               </Emphasis>
               {entry.billable && (
                 <EntryOverageIndicator
@@ -287,10 +290,10 @@ const ReportsPage = () => {
     for (const entry of entries) {
       const segments = segmentsByEntryId.get(entry.id) ?? []
       const amount = entry.billable ? entryBillableAmount(entry, segments) : 0
+      // Hours covered by a flat fee have no rate of their own.
+      const rates = segments.filter((segment) => !segment.included)
       const rateLabel = entry.billable
-        ? segments.length === 1
-          ? segments[0].rate.toFixed(2)
-          : segments.map((segment) => segment.rate.toFixed(2)).join(' / ')
+        ? rates.map((segment) => segment.rate.toFixed(2)).join(' / ')
         : '0'
 
       rows.push([
@@ -306,9 +309,11 @@ const ReportsPage = () => {
           ? 'No contract'
           : priced.notBilled.has(entry.id)
             ? 'Not billed'
-            : entry.billable
-              ? amount.toFixed(2)
-              : '0',
+            : isIncluded(segments)
+              ? 'Included'
+              : entry.billable
+                ? amount.toFixed(2)
+                : '0',
       ])
     }
 
