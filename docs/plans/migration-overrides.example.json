@@ -1,10 +1,10 @@
 {
   "$schema": "DevTab billing migration overrides",
-  "$comment": "Template only. Production overrides live in migration-overrides.json",
+  "$comment": "Template only. Replace the placeholder ids; do not commit real ones.",
   "clients": {
-    "bb05eb7e-5726-45db-8915-6149365544e4": {
-      "retainerProjectId": "fd28d43e-5eb4-4938-b8a4-22b440ef911c",
-      "notes": "Fluid Resource Managment → Hero Builder (single project, copy client retainer)"
+    "00000000-0000-0000-0000-000000000001": {
+      "retainerProjectId": "00000000-0000-0000-0000-000000000002",
+      "notes": "Which project receives the client retainer"
     }
   }
 }

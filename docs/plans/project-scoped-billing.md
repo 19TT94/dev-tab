@@ -74,26 +74,7 @@ Uninvoiced entries will use **new** project-level rules once the feature ships. 
 
 ### Production (Supabase)
 
-Snapshot: [`production-billing-snapshot.md`](./production-billing-snapshot.md) (2025-09-01). Re-export with [`export-production-billing.sql`](./export-production-billing.sql) before running `--apply`.
-
-| Client | Project | IDs | `hourly_rate` today | Client billing today | Uninvoiced | Target after migration |
-|--------|---------|-----|---------------------|----------------------|------------|------------------------|
-| Fluid Resource Managment | Hero Builder | client `bb05eb7e…`, project `fd28d43e…` | $0 (falls back to $150) | 40 hr/mo retainer @ $150, $175 overage | 59 entries / **68.28 hr** | **Retainer on project:** copy client retainer fields; set `hourly_rate` = **150** |
-| Wiere Weddings | Wiere Weddings | client `c4398661…`, project `32096433…` | $0 (falls back to $150) | Hourly only ($150 default) | none | **Hourly project:** `hourly_rate` = **150**, retainer **off** |
-
-**Notes on production data:**
-
-- Both projects have `hourly_rate` = `0.00`; billing today uses `client.default_hourly_rate` ($150). Migration should set explicit `hourly_rate` = 150 on each project.
-- **Hero Builder** is `billable: false` but has **59 billable time entries** (68.28 uninvoiced hours). Confirm whether new entries should default non-billable; existing billable entries should still invoice. Invoice this backlog **before** any billing rule change if you want amounts frozen under current client-level retainer math.
-- **Wiere Weddings** matches the planned hourly engagement (no retainer). A **new project** under this client (or FRM) in January can get retainer fields without affecting Wiere Weddings hourly history.
-- **FRM** already has client-level retainer today. Migration is straightforward (one project → copy retainer to Hero Builder). See [`migration-overrides.json`](./migration-overrides.json).
-
-### Planned engagements (forward-looking)
-
-| Client | Project | Contract | Effective | Action |
-|--------|---------|----------|-----------|--------|
-| Wiere Weddings | Wiere Weddings | Hourly @ $150 | Now – Dec 2025 | Keep retainer off; invoice monthly |
-| _TBD_ | _New project name_ | Retainer (terms TBD) | Jan 2026+ | Create new project with retainer fields after feature ships; do not enable client-level retainer |
+Production client data is not recorded here because this repository is public. Use [`export-production-billing.sql`](./export-production-billing.sql) to inspect it, and keep the output outside the repository.
 
 ### Mock seed (reference example)
 

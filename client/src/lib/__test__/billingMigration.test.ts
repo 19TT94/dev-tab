@@ -154,13 +154,13 @@ describe('buildMigrationSql', () => {
   it('only emits updates to the projects table', () => {
     const statements = buildMigrationSql([
       {
-        project_id: '32096433-0000-4000-8000-000000000001',
+        project_id: '00000000-0000-4000-8000-000000000001',
         set: { hourly_rate: 150, retainer_enabled: true, bill_in_15_min_increments: false },
       },
     ])
 
     expect(statements).toEqual([
-      "update public.projects set hourly_rate = 150, retainer_enabled = true, bill_in_15_min_increments = false where id = '32096433-0000-4000-8000-000000000001';",
+      "update public.projects set hourly_rate = 150, retainer_enabled = true, bill_in_15_min_increments = false where id = '00000000-0000-4000-8000-000000000001';",
     ])
   })
 

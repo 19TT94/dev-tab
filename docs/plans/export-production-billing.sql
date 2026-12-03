@@ -1,6 +1,5 @@
 -- Run in Supabase SQL Editor before migration.
--- Paste results into docs/plans/project-scoped-billing.md (Production table)
--- or save as docs/plans/production-billing-snapshot.md
+-- Keep the results outside this repository; it is public.
 
 select
   id,
