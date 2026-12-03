@@ -27,6 +27,7 @@ import {
   lastDayOfMonth,
   wholeMonths,
 } from '../lib/billing'
+import { errorMessage } from '../lib/contracts'
 import { formatCurrency, toDateInputValue } from '../lib/utils'
 
 // Types
@@ -47,13 +48,21 @@ export const InvoiceWizard = ({ onClose }: InvoiceWizardProps) => {
   const [lineItems, setLineItems] = useState<DraftLineItem[]>([])
   const [loaded, setLoaded] = useState(false)
 
+  // A saved period counts as charged, so a month that has not started must not be in it.
+  const futurePeriod = lastMonth > toDateInputValue(new Date()).slice(0, 7)
   const validPeriod =
-    /^\d{4}-\d{2}$/.test(firstMonth) && /^\d{4}-\d{2}$/.test(lastMonth) && firstMonth <= lastMonth
+    /^\d{4}-\d{2}$/.test(firstMonth) &&
+    /^\d{4}-\d{2}$/.test(lastMonth) &&
+    firstMonth <= lastMonth &&
+    !futurePeriod
   const periodStart = validPeriod ? `${firstMonth}-01` : ''
   const periodEnd = validPeriod ? lastDayOfMonth(`${lastMonth}-01`) : ''
 
   // Invoiced entries are loaded too: they have already used up part of the allowance.
-  const { data: entries = [], isLoading } = useTimeEntries({
+  const {
+    data: entries,
+    isError,
+  } = useTimeEntries({
     clientId: clientId || undefined,
     ...(validPeriod ? wholeMonths(periodStart, periodEnd) : {}),
     billableOnly: true,
@@ -62,7 +71,7 @@ export const InvoiceWizard = ({ onClose }: InvoiceWizardProps) => {
 
   const draft = useMemo(
     () =>
-      clientId && validPeriod && billing.isReady && !isLoading
+      clientId && validPeriod && billing.isReady && entries && !isError
         ? draftInvoice({
             ...billing.data,
             entries,
@@ -71,7 +80,7 @@ export const InvoiceWizard = ({ onClose }: InvoiceWizardProps) => {
             to: periodEnd,
           })
         : null,
-    [clientId, validPeriod, billing.isReady, billing.data, isLoading, entries, periodStart, periodEnd],
+    [clientId, validPeriod, billing.isReady, billing.data, isError, entries, periodStart, periodEnd],
   )
 
   const loadLineItems = () => {
@@ -108,7 +117,7 @@ export const InvoiceWizard = ({ onClose }: InvoiceWizardProps) => {
       })
       onClose()
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to create invoice')
+      alert(errorMessage(err, 'Failed to create invoice'))
     }
   }
 
@@ -227,13 +236,17 @@ export const InvoiceWizard = ({ onClose }: InvoiceWizardProps) => {
         >
           {billing.isError
             ? 'Could not load contracts'
-            : !validPeriod
-              ? 'Choose a valid period'
-              : !draft
-                ? 'Loading entries...'
-                : draft.lines.length === 0
-                  ? 'Nothing to invoice'
-                  : 'Load line items'}
+            : isError
+              ? 'Could not load time entries'
+              : futurePeriod
+                ? 'Future months cannot be invoiced'
+                : !validPeriod
+                  ? 'Choose a valid period'
+                  : !draft
+                    ? 'Loading entries...'
+                    : draft.lines.length === 0
+                      ? 'Nothing to invoice'
+                      : 'Load line items'}
         </Button>
       )}
 

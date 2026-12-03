@@ -91,29 +91,36 @@ export function useInvoiceMutations() {
         .single()
       if (invoiceError) throw invoiceError
 
-      const lineItems = input.line_items.map((li) => ({
-        invoice_id: invoice.id,
-        project_id: li.project_id,
-        description: li.description,
-        hours: li.hours,
-        actual_hours: li.actual_hours,
-        rate: li.rate,
-        amount: li.amount,
-        ...(li.contract_id && { contract_id: li.contract_id }),
-      }))
+      // The saves are separate requests. A leftover invoice would mark its months
+      // as charged, so remove it if a later step fails.
+      try {
+        const lineItems = input.line_items.map((li) => ({
+          invoice_id: invoice.id,
+          project_id: li.project_id,
+          description: li.description,
+          hours: li.hours,
+          actual_hours: li.actual_hours,
+          rate: li.rate,
+          amount: li.amount,
+          ...(li.contract_id && { contract_id: li.contract_id }),
+        }))
 
-      const { error: lineError } = await supabase
-        .from('invoice_line_items')
-        .insert(lineItems)
-      if (lineError) throw lineError
+        const { error: lineError } = await supabase
+          .from('invoice_line_items')
+          .insert(lineItems)
+        if (lineError) throw lineError
 
-      const allEntryIds = input.line_items.flatMap((li) => li.time_entry_ids)
-      if (allEntryIds.length > 0) {
-        const { error: entryError } = await supabase
-          .from('time_entries')
-          .update({ invoice_id: invoice.id })
-          .in('id', allEntryIds)
-        if (entryError) throw entryError
+        const allEntryIds = input.line_items.flatMap((li) => li.time_entry_ids)
+        if (allEntryIds.length > 0) {
+          const { error: entryError } = await supabase
+            .from('time_entries')
+            .update({ invoice_id: invoice.id })
+            .in('id', allEntryIds)
+          if (entryError) throw entryError
+        }
+      } catch (error) {
+        await supabase.from('invoices').delete().eq('id', invoice.id)
+        throw error
       }
 
       return invoice

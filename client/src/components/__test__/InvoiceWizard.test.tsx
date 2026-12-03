@@ -88,4 +88,41 @@ describe('InvoiceWizard', () => {
       )
     })
   })
+
+  it('does not invoice a month after the current one', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<InvoiceWizard onClose={vi.fn()} />)
+
+    await user.selectOptions(screen.getByLabelText('Client'), 'client-1')
+    fireEvent.change(screen.getByLabelText('First month'), { target: { value: '2024-06' } })
+    fireEvent.change(screen.getByLabelText('Last month'), { target: { value: '2999-01' } })
+
+    expect(screen.getByRole('button', { name: 'Future months cannot be invoiced' })).toBeDisabled()
+  })
+
+  it('drafts nothing when time entries fail to load', async () => {
+    const user = userEvent.setup()
+    useTimeEntriesMock.mockReturnValue({ data: undefined, isLoading: false, isError: true })
+    renderWithProviders(<InvoiceWizard onClose={vi.fn()} />)
+
+    await user.selectOptions(screen.getByLabelText('Client'), 'client-1')
+
+    expect(screen.getByRole('button', { name: 'Could not load time entries' })).toBeDisabled()
+  })
+
+  it('shows why the invoice could not be saved', async () => {
+    const user = userEvent.setup()
+    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    mockCreate.mockRejectedValue({ message: 'lines failed' })
+    renderWithProviders(<InvoiceWizard onClose={vi.fn()} />)
+
+    await user.selectOptions(screen.getByLabelText('Client'), 'client-1')
+    fireEvent.change(screen.getByLabelText('First month'), { target: { value: '2024-06' } })
+    fireEvent.change(screen.getByLabelText('Last month'), { target: { value: '2024-06' } })
+    await user.click(screen.getByRole('button', { name: /Load line items/i }))
+    await user.click(await screen.findByRole('button', { name: /Create Invoice/i }))
+
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('lines failed'))
+    alert.mockRestore()
+  })
 })
