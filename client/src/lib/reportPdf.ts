@@ -8,7 +8,7 @@ import {
 } from './utils'
 
 // Types
-import type { BilledSegment, UsageSummary } from './billing'
+import type { BilledSegment } from './billing'
 import type { TimeEntryWithProject } from '../types/database'
 
 function formatReportPeriodDate(date: string): string {
@@ -35,8 +35,6 @@ export interface ReportPdfData {
   totalHours: string
   billableHours: string
   revenue: string
-  usageSummaries: UsageSummary[]
-  uncoveredCount: number
   entries: ReportPdfEntry[]
 }
 
@@ -50,10 +48,6 @@ export function buildReportPdfData(input: {
   billableOnly: boolean
   totalSeconds: number
   billableSeconds: number
-  revenue: number
-  usageSummaries: UsageSummary[]
-  uncovered?: Set<string>
-  notBilled?: Set<string>
 }): ReportPdfData {
   const {
     entries,
@@ -65,10 +59,6 @@ export function buildReportPdfData(input: {
     billableOnly,
     totalSeconds,
     billableSeconds,
-    revenue,
-    usageSummaries,
-    uncovered = new Set<string>(),
-    notBilled = new Set<string>(),
   } = input
 
   return {
@@ -79,9 +69,14 @@ export function buildReportPdfData(input: {
     billableOnly,
     totalHours: formatHours(totalSeconds),
     billableHours: formatHours(billableSeconds),
-    revenue: formatCurrency(revenue),
-    usageSummaries,
-    uncoveredCount: uncovered.size,
+    // The sum of the rows: an unused retainer minimum belongs on the invoice.
+    revenue: formatCurrency(
+      entries.reduce(
+        (sum, entry) =>
+          sum + (entry.billable ? entryBillableAmount(entry, segmentsByEntryId.get(entry.id) ?? []) : 0),
+        0,
+      ),
+    ),
     entries: entries.map((entry) => {
       const segments = segmentsByEntryId.get(entry.id) ?? []
       const amount = entry.billable
@@ -95,13 +90,7 @@ export function buildReportPdfData(input: {
         description: entry.description?.trim() ?? '',
         date: formatDate(entry.started_at),
         duration: formatDuration(entry.duration_seconds),
-        amount: !entry.billable
-          ? '—'
-          : uncovered.has(entry.id)
-            ? 'No contract'
-            : notBilled.has(entry.id)
-              ? 'Not billed'
-              : formatCurrency(amount),
+        amount: entry.billable && segments.length > 0 ? formatCurrency(amount) : '—',
       }
     }),
   }

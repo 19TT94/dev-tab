@@ -187,10 +187,6 @@ const ReportsPage = () => {
         billableOnly,
         totalSeconds: summary.totalSeconds,
         billableSeconds: summary.billableSeconds,
-        revenue: summary.revenue,
-        usageSummaries: summaries,
-        uncovered: priced.uncovered,
-        notBilled: priced.notBilled,
       }),
     [
       sortedEntries,
@@ -203,8 +199,6 @@ const ReportsPage = () => {
       filteredProjects,
       billableOnly,
       summary,
-      summaries,
-      priced,
     ],
   )
 
