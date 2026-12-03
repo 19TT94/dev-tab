@@ -8,9 +8,10 @@ Check out [Demo](https://stage--dev-tab.netlify.app/)
 
 - **Live timer** — start/stop tracking with project selection
 - **Manual time entries** — add, edit, and delete entries
-- **Clients & projects** — manage clients with hourly rates, optional monthly retainers, and nested projects
-- **Reports** — filter by client, project, and date range; export CSV
-- **Invoices** — generate invoices from billable time, download PDF, track status (draft → sent → paid)
+- **Clients & projects** — manage clients and their projects
+- **Contracts** — set rates, monthly hours, and retainers per client for a range of months
+- **Reports** — filter by client, project, and date range; see usage per contract and month; export CSV or a client-facing PDF
+- **Invoices** — generate invoices for whole months, download PDF, track status (draft → sent → paid)
 
 ## Tech stack
 
@@ -78,11 +79,25 @@ The included [`client/netlify.toml`](client/netlify.toml) handles SPA routing an
 
 ## Usage workflow
 
-1. **Add clients** — create clients with default hourly rates; optionally enable a monthly retainer (hours, retainer rate, overage rate)
-2. **Add projects** — create projects under each client (optional rate override)
-3. **Track time** — use the dashboard timer or add manual entries
-4. **Review reports** — filter and export time data
-5. **Create invoices** — select client + date range, review line items, generate PDF
+1. **Add clients** — name, email, and address
+2. **Add a contract** — on the client: start month, rate, and optionally monthly hours with an overage rate, a retainer, and 15-minute increments
+3. **Add projects** — create projects under each client
+4. **Track time** — use the dashboard timer or add manual entries
+5. **Review reports** — filter and export time data
+6. **Create invoices** — select a client and a first and last month, review line items, create the invoice, download the PDF
+
+## Billing
+
+Billing terms come from the client's contract, not from the client or project.
+
+- A contract covers whole calendar months and runs until the next one starts. Time is priced by the contract in effect on its work date.
+- Monthly hours are shared by all of the client's projects, reset each month, and do not roll over. Hours above them bill at the overage rate.
+- A **retainer** bills its monthly hours even if unused. A month can be marked **not billed** (under the client's contracts) so nothing is owed for it.
+- Time with no contract is flagged, has no amount, and cannot be invoiced.
+- A contract locks once an invoice uses it; add a new contract to change terms. Saved invoices are never recalculated.
+- The report PDF is meant for the client: it leaves out contract terms and usage, and its total is the sum of its rows, so it does not include an unused retainer minimum.
+
+Full rules: [`docs/plans/contract-billing.md`](docs/plans/contract-billing.md).
 
 ## Project structure
 
