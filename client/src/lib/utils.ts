@@ -118,13 +118,6 @@ export {
   toIsoStartOfLocalDay,
 } from './dateUtils'
 
-export function resolveRate(
-  projectRate: number | null,
-  clientDefaultRate: number,
-): number {
-  return projectRate ?? clientDefaultRate
-}
-
 export function downloadCsv(filename: string, rows: string[][]): void {
   const csv = rows
     .map((row) =>

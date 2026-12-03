@@ -12,27 +12,15 @@ import { ButtonRow, Modal, Text } from './ui'
 
 // Utils
 import {
+  describeTerms,
   errorMessage,
   formatContractMonth,
   isContractLocked,
   isNewestContract,
 } from '../lib/contracts'
-import { formatCurrency } from '../lib/utils'
 
 // Types
 import type { ContractInput, ContractWithUsage } from '../types/database'
-
-const describeTerms = (contract: ContractWithUsage) => {
-  const parts = [`${formatCurrency(contract.rate)}/hr`]
-  if (contract.monthly_hours != null) {
-    parts.push(
-      `${contract.monthly_hours} hr/mo${contract.is_retainer ? ' retainer' : ''}`,
-      `${formatCurrency(contract.overage_rate!)}/hr over`,
-    )
-  }
-  if (contract.bill_in_15_min_increments) parts.push('15-min increments')
-  return parts.join(' · ')
-}
 
 export const ClientContracts = ({ clientId }: { clientId: string }) => {
   const { data: contracts = [], isError } = useContracts(clientId)

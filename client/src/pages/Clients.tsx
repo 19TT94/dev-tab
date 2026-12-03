@@ -2,6 +2,7 @@ import { useState } from 'react'
 import styled from 'styled-components'
 
 // Hooks
+import { useBillingData } from '../hooks/useBillingData'
 import { useClients, useClientMutations } from '../hooks/useClients'
 import { useProjects, useProjectMutations } from '../hooks/useProjects'
 
@@ -22,8 +23,9 @@ import {
 } from '../components/ui'
 
 // Utils
-import { hasRetainerBilling } from '../lib/billing'
-import { formatCurrency } from '../lib/utils'
+import { contractFor, monthOf } from '../lib/billing'
+import { describeTerms } from '../lib/contracts'
+import { toDateInputValue } from '../lib/utils'
 
 // Types
 import type { Client, ProjectWithClient } from '../types/database'
@@ -42,26 +44,25 @@ const ClientsPage = () => {
   const [addingProjectFor, setAddingProjectFor] = useState<string | null>(null)
   const [editingProject, setEditingProject] = useState<ProjectWithClient | null>(null)
 
+  const billing = useBillingData()
+  const currentMonth = monthOf(toDateInputValue(new Date()))
+  const currentTerms = (clientId: string) => {
+    if (billing.isError) return 'Could not load contracts'
+    if (!billing.isReady) return '…'
+    const contract = contractFor(billing.data.contracts, clientId, currentMonth)
+    return contract ? describeTerms(contract) : 'No current contract'
+  }
+
   const closeModal = () => {
     setModalOpen(false)
     setEditingClient(null)
   }
 
   const saveClient = async (data: ClientFormData) => {
-    const payload = data.retainer_enabled
-      ? data
-      : {
-          ...data,
-          retainer_enabled: false,
-          retainer_hours_per_month: null,
-          retainer_hourly_rate: null,
-          retainer_overage_rate: null,
-        }
-
     if (editingClient) {
-      await clientMutations.update.mutateAsync({ id: editingClient.id, ...payload })
+      await clientMutations.update.mutateAsync({ id: editingClient.id, ...data })
     } else {
-      await clientMutations.create.mutateAsync(payload)
+      await clientMutations.create.mutateAsync(data)
     }
     closeModal()
   }
@@ -76,7 +77,6 @@ const ClientsPage = () => {
       await projectMutations.update.mutateAsync({
         id: editingProject.id,
         name: data.name,
-        hourly_rate: data.hourly_rate,
       })
     } else {
       await projectMutations.create.mutateAsync(data)
@@ -155,10 +155,7 @@ const ClientsPage = () => {
                     >
                       <ClientName>{client.name}</ClientName>
                       <ClientMeta>
-                        {client.email || 'No email'} ·{' '}
-                        {hasRetainerBilling(client)
-                          ? `${client.retainer_hours_per_month} hr/mo retainer @ ${formatCurrency(client.retainer_hourly_rate!)}/hr, ${formatCurrency(client.retainer_overage_rate!)}/hr overage`
-                          : `${formatCurrency(client.default_hourly_rate)}/hr`}
+                        {client.email || 'No email'} · {currentTerms(client.id)}
                       </ClientMeta>
                     </ClientToggle>
                     <ButtonRow>
@@ -210,12 +207,6 @@ const ClientsPage = () => {
                                       <ArchivedTag>(archived)</ArchivedTag>
                                     )}
                                   </ProjectName>
-                                  <ProjectMeta>
-                                    {project.hourly_rate != null
-                                      ? formatCurrency(project.hourly_rate)
-                                      : formatCurrency(client.default_hourly_rate)}{' '}
-                                    /hr
-                                  </ProjectMeta>
                                 </div>
                                 <ButtonRow>
                                   <Button
@@ -332,12 +323,6 @@ const ProjectName = styled.span`
 
 const ArchivedTag = styled.span`
   margin-left: 0.5rem;
-  font-size: ${({ theme }) => theme.fontSizes.xs};
-  color: ${({ theme }) => theme.colors.muted};
-`
-
-const ProjectMeta = styled.p`
-  margin: 0;
   font-size: ${({ theme }) => theme.fontSizes.xs};
   color: ${({ theme }) => theme.colors.muted};
 `

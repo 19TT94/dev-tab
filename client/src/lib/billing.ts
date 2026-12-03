@@ -6,7 +6,6 @@ import { formatCurrency } from './utils'
 // Types
 import type {
   BillingTier,
-  Client,
   ClientContract,
   DraftLineItem,
   Invoice,
@@ -437,22 +436,6 @@ export function isOverageLineItem(item: {
     item.tier === 'overage' ||
     item.description === 'Overage' ||
     item.description.endsWith('— overage')
-  )
-}
-
-/** Old client settings, shown on the Clients page until #23 removes them. */
-export function hasRetainerBilling(
-  client: Pick<
-    Client,
-    'retainer_enabled' | 'retainer_hours_per_month' | 'retainer_hourly_rate' | 'retainer_overage_rate'
-  >,
-): boolean {
-  return (
-    client.retainer_enabled &&
-    client.retainer_hours_per_month != null &&
-    client.retainer_hours_per_month > 0 &&
-    client.retainer_hourly_rate != null &&
-    client.retainer_overage_rate != null
   )
 }
 

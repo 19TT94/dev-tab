@@ -367,7 +367,7 @@ export const mockStore = {
     name: string
     email?: string
     address?: string
-    default_hourly_rate: number
+    default_hourly_rate?: number
     retainer_enabled?: boolean
     retainer_hours_per_month?: number | null
     retainer_hourly_rate?: number | null
@@ -381,7 +381,7 @@ export const mockStore = {
       name: input.name,
       email: input.email ?? null,
       address: input.address ?? null,
-      default_hourly_rate: input.default_hourly_rate,
+      default_hourly_rate: input.default_hourly_rate ?? 0,
       retainer_enabled: input.retainer_enabled ?? false,
       retainer_hours_per_month: input.retainer_hours_per_month ?? null,
       retainer_hourly_rate: input.retainer_hourly_rate ?? null,
@@ -399,7 +399,7 @@ export const mockStore = {
     name: string
     email?: string
     address?: string
-    default_hourly_rate: number
+    default_hourly_rate?: number
     retainer_enabled?: boolean
     retainer_hours_per_month?: number | null
     retainer_hourly_rate?: number | null
@@ -409,17 +409,13 @@ export const mockStore = {
     const data = load()
     const idx = data.clients.findIndex((c) => c.id === input.id)
     if (idx === -1) throw new Error('Client not found')
+    // Only what was sent changes, as with a database update.
+    const { email, address, ...rest } = input
     data.clients[idx] = normalizeClient({
       ...data.clients[idx],
-      name: input.name,
-      email: input.email ?? null,
-      address: input.address ?? null,
-      default_hourly_rate: input.default_hourly_rate,
-      retainer_enabled: input.retainer_enabled ?? false,
-      retainer_hours_per_month: input.retainer_hours_per_month ?? null,
-      retainer_hourly_rate: input.retainer_hourly_rate ?? null,
-      retainer_overage_rate: input.retainer_overage_rate ?? null,
-      bill_in_15_min_increments: input.bill_in_15_min_increments ?? false,
+      ...rest,
+      email: email || null,
+      address: address || null,
     })
     save(data)
     return data.clients[idx]
