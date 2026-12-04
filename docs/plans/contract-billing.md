@@ -51,7 +51,7 @@ The database enforces: months are the 1st of a month, `end_month >= start_month`
 
 ## Invoicing
 
-- Invoice periods are whole months.
+- Each invoice covers one whole month. Other billing periods are explored in #48.
 - A retainer shortfall (or an empty month) becomes a line item with no project and no time entries. This needs `invoice_line_items.project_id` to become nullable, and the invoice view, PDF and mock store to handle it.
 - A retainer month can be charged only once per client. Without a check, an empty month could be billed again, because there are no entries to mark as invoiced.
 - Line items keep `hours` (billed) and `actual_hours` (tracked). For a shortfall line, `actual_hours` is 0.

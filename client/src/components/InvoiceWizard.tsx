@@ -10,7 +10,6 @@ import { useTimeEntries } from '../hooks/useTimeEntries'
 // Components
 import { Button } from './Button'
 import { Input, Select, Textarea, InlineInput } from './FormFields'
-import { Inline } from './ui/Layout'
 import {
   BaseTable,
   ButtonRow,
@@ -42,21 +41,16 @@ export const InvoiceWizard = ({ onClose }: InvoiceWizardProps) => {
   const { create } = useInvoiceMutations()
 
   const [clientId, setClientId] = useState('')
-  const [firstMonth, setFirstMonth] = useState(() => toDateInputValue(new Date()).slice(0, 7))
-  const [lastMonth, setLastMonth] = useState(() => toDateInputValue(new Date()).slice(0, 7))
+  const [month, setMonth] = useState(() => toDateInputValue(new Date()).slice(0, 7))
   const [notes, setNotes] = useState('')
   const [lineItems, setLineItems] = useState<DraftLineItem[]>([])
   const [loaded, setLoaded] = useState(false)
 
   // A saved period counts as charged, so a month that has not started must not be in it.
-  const futurePeriod = lastMonth > toDateInputValue(new Date()).slice(0, 7)
-  const validPeriod =
-    /^\d{4}-\d{2}$/.test(firstMonth) &&
-    /^\d{4}-\d{2}$/.test(lastMonth) &&
-    firstMonth <= lastMonth &&
-    !futurePeriod
-  const periodStart = validPeriod ? `${firstMonth}-01` : ''
-  const periodEnd = validPeriod ? lastDayOfMonth(`${lastMonth}-01`) : ''
+  const futurePeriod = month > toDateInputValue(new Date()).slice(0, 7)
+  const validPeriod = /^\d{4}-\d{2}$/.test(month) && !futurePeriod
+  const periodStart = validPeriod ? `${month}-01` : ''
+  const periodEnd = validPeriod ? lastDayOfMonth(periodStart) : ''
 
   // Invoiced entries are loaded too: they have already used up part of the allowance.
   const {
@@ -207,26 +201,15 @@ export const InvoiceWizard = ({ onClose }: InvoiceWizardProps) => {
             setLineItems([])
           }}
         />
-        <Inline>
-          <Input
-            label="First month"
-            type="month"
-            value={firstMonth}
-            onChange={(e) => {
-              setFirstMonth(e.target.value)
-              setLoaded(false)
-            }}
-          />
-          <Input
-            label="Last month"
-            type="month"
-            value={lastMonth}
-            onChange={(e) => {
-              setLastMonth(e.target.value)
-              setLoaded(false)
-            }}
-          />
-        </Inline>
+        <Input
+          label="Month"
+          type="month"
+          value={month}
+          onChange={(e) => {
+            setMonth(e.target.value)
+            setLoaded(false)
+          }}
+        />
       </Grid>
 
       {clientId && (

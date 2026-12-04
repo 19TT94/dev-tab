@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { InvoiceWizard } from '../InvoiceWizard'
 
 // Utils
+import { toDateInputValue } from '../../lib/dateUtils'
 import { renderWithProviders } from '../../test/render'
 import { makeClient, makeTimeEntry } from '../../test/fixtures'
 
@@ -66,14 +67,13 @@ describe('InvoiceWizard', () => {
     })
   })
 
-  it('invoices whole months and records the contract', async () => {
+  it('invoices one whole month and records the contract', async () => {
     const user = userEvent.setup()
     mockCreate.mockResolvedValue({})
     renderWithProviders(<InvoiceWizard onClose={vi.fn()} />)
 
     await user.selectOptions(screen.getByLabelText('Client'), 'client-1')
-    fireEvent.change(screen.getByLabelText('First month'), { target: { value: '2024-06' } })
-    fireEvent.change(screen.getByLabelText('Last month'), { target: { value: '2024-06' } })
+    fireEvent.change(screen.getByLabelText('Month'), { target: { value: '2024-06' } })
 
     await user.click(screen.getByRole('button', { name: /Load line items/i }))
     await user.click(await screen.findByRole('button', { name: /Create Invoice/i }))
@@ -89,15 +89,24 @@ describe('InvoiceWizard', () => {
     })
   })
 
+  it('offers a single month, starting on the current one', () => {
+    renderWithProviders(<InvoiceWizard onClose={vi.fn()} />)
+
+    expect(screen.getByLabelText('Month')).toHaveValue(toDateInputValue(new Date()).slice(0, 7))
+    expect(screen.queryByLabelText('First month')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Last month')).not.toBeInTheDocument()
+  })
+
   it('does not invoice a month after the current one', async () => {
     const user = userEvent.setup()
     renderWithProviders(<InvoiceWizard onClose={vi.fn()} />)
 
     await user.selectOptions(screen.getByLabelText('Client'), 'client-1')
-    fireEvent.change(screen.getByLabelText('First month'), { target: { value: '2024-06' } })
-    fireEvent.change(screen.getByLabelText('Last month'), { target: { value: '2999-01' } })
+    fireEvent.change(screen.getByLabelText('Month'), { target: { value: '2999-01' } })
 
     expect(screen.getByRole('button', { name: 'Future months cannot be invoiced' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Month'), { target: { value: '' } })
+    expect(screen.getByRole('button', { name: 'Choose a valid period' })).toBeDisabled()
   })
 
   it('drafts nothing when time entries fail to load', async () => {
@@ -117,8 +126,7 @@ describe('InvoiceWizard', () => {
     renderWithProviders(<InvoiceWizard onClose={vi.fn()} />)
 
     await user.selectOptions(screen.getByLabelText('Client'), 'client-1')
-    fireEvent.change(screen.getByLabelText('First month'), { target: { value: '2024-06' } })
-    fireEvent.change(screen.getByLabelText('Last month'), { target: { value: '2024-06' } })
+    fireEvent.change(screen.getByLabelText('Month'), { target: { value: '2024-06' } })
     await user.click(screen.getByRole('button', { name: /Load line items/i }))
     await user.click(await screen.findByRole('button', { name: /Create Invoice/i }))
 
