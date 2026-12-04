@@ -11,7 +11,7 @@ Check out [Demo](https://stage--dev-tab.netlify.app/)
 - **Clients & projects** — manage clients and their projects
 - **Contracts** — set rates, monthly hours, and retainers per client for a range of months
 - **Reports** — filter by client, project, and date range; see usage per contract and month; export CSV or a client-facing PDF
-- **Invoices** — generate invoices for whole months, download PDF, track status (draft → sent → paid)
+- **Invoices** — generate invoices one month at a time, download PDF, track status (draft → sent → paid)
 
 ## Tech stack
 
@@ -84,7 +84,7 @@ The included [`client/netlify.toml`](client/netlify.toml) handles SPA routing an
 3. **Add projects** — create projects under each client
 4. **Track time** — use the dashboard timer or add manual entries
 5. **Review reports** — filter and export time data
-6. **Create invoices** — select a client and a first and last month, review line items, create the invoice, download the PDF
+6. **Create invoices** — select a client and a month, review line items, create the invoice, download the PDF
 
 ## Billing
 
