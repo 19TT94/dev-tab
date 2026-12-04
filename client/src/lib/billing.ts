@@ -319,6 +319,7 @@ function monthLines(
       time_entry_ids: [],
       tier: 'retainer',
       contract_id: bill.contract.id,
+      is_flat_fee: true,
     })
   }
 
@@ -455,6 +456,14 @@ export function entryBillableAmount(
       .filter((segment) => segment.entry_id === entry.id)
       .reduce((sum, segment) => sum + segment.amount, 0),
   )
+}
+
+/** A saved flat fee line: on a flat contract, only the fee has no project. */
+export function isFlatFeeLine(item: {
+  project_id: string | null
+  client_contracts?: { flat_fee?: number | null } | null
+}): boolean {
+  return item.project_id === null && item.client_contracts?.flat_fee != null
 }
 
 /** True when a flat fee covers all of an entry's hours. */

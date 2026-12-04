@@ -151,6 +151,7 @@ export const InvoiceWizard = ({ onClose }: InvoiceWizardProps) => {
         header: 'Hours',
         align: 'right',
         render: (item) => {
+          if (item.is_flat_fee) return '—'
           const index = lineItems.indexOf(item)
           return (
             <NumericInput
@@ -169,6 +170,7 @@ export const InvoiceWizard = ({ onClose }: InvoiceWizardProps) => {
         header: 'Rate',
         align: 'right',
         render: (item) => {
+          if (item.is_flat_fee) return '—'
           const index = lineItems.indexOf(item)
           return (
             <NumericInput

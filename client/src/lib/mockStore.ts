@@ -686,6 +686,7 @@ export const mockStore = {
       .filter((li) => li.invoice_id === invoiceId)
       .map((li) => ({
         ...li,
+        client_contracts: data.contracts?.find((c) => c.id === li.contract_id) ?? null,
         projects: li.project_id
           ? {
               id: li.project_id,
