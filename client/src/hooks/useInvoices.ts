@@ -41,7 +41,7 @@ export function useInvoice(id: string | undefined) {
       const { data, error } = await supabase
         .from('invoices')
         .select(
-          `*, clients(${CLIENT_COLUMNS}), invoice_line_items(*, projects(id, name))`,
+          `*, clients(${CLIENT_COLUMNS}), invoice_line_items(*, projects(id, name), client_contracts(flat_fee))`,
         )
         .eq('id', id!)
         .single()

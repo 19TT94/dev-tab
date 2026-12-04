@@ -21,6 +21,7 @@ import {
   resolveAssetUrl,
   splitInvoiceDescription,
 } from '../lib/utils'
+import { isFlatFeeLine } from '../lib/billing'
 
 // Types
 import type { InvoiceWithDetails } from '../types/database'
@@ -411,6 +412,7 @@ const LineItemRow = ({
   $isLast: boolean
 }) => {
   const descriptionLines = splitInvoiceDescription(item.description)
+  const flatFee = isFlatFeeLine(item)
 
   return (
     <View style={$isLast ? [styles.tableRow, styles.tableRowLast] : styles.tableRow}>
@@ -427,10 +429,10 @@ const LineItemRow = ({
         )}
       </View>
       <Text style={[styles.colNumeric, styles.colHrs]}>
-        {formatInvoiceHours(Number(item.hours))}
+        {flatFee ? '—' : formatInvoiceHours(Number(item.hours))}
       </Text>
       <Text style={[styles.colNumeric, styles.colRate]}>
-        {formatInvoiceRate(Number(item.rate))}
+        {flatFee ? '—' : formatInvoiceRate(Number(item.rate))}
       </Text>
       <Text style={[styles.colNumeric, styles.colAmount]}>
         {formatCurrency(Number(item.amount))}

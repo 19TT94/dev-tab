@@ -112,6 +112,8 @@ export interface InvoiceWithDetails extends Invoice {
   clients: Client
   invoice_line_items: (InvoiceLineItem & {
     projects: Pick<Project, 'id' | 'name'> | null
+    /** Loaded to tell a flat fee line apart; absent on older invoices. */
+    client_contracts?: Pick<ClientContract, 'flat_fee'> | null
   })[]
 }
 
@@ -128,4 +130,6 @@ export interface DraftLineItem {
   time_entry_ids: string[]
   tier: BillingTier
   contract_id?: string
+  /** A price for the month, so its hours and rate are not shown. */
+  is_flat_fee?: boolean
 }

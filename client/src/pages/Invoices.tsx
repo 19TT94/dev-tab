@@ -41,7 +41,7 @@ import {
   formatCurrency,
   formatDate,
 } from '../lib/utils'
-import { isOverageLineItem } from '../lib/billing'
+import { isFlatFeeLine, isOverageLineItem } from '../lib/billing'
 
 // Types
 import type { InvoiceWithDetails } from '../types/database'
@@ -68,13 +68,13 @@ const LINE_ITEM_COLUMNS: TableColumn<InvoiceLineItemRow>[] = [
     key: 'hours',
     header: 'Hours',
     align: 'right',
-    render: (item) => Number(item.hours).toFixed(2),
+    render: (item) => (isFlatFeeLine(item) ? '—' : Number(item.hours).toFixed(2)),
   },
   {
     key: 'rate',
     header: 'Rate',
     align: 'right',
-    render: (item) => formatCurrency(Number(item.rate)),
+    render: (item) => (isFlatFeeLine(item) ? '—' : formatCurrency(Number(item.rate))),
   },
   {
     key: 'amount',
