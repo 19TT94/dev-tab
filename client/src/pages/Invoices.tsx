@@ -14,6 +14,7 @@ import {
 // Components
 import { ModalAddInvoice } from '../components/ModalAddInvoice'
 import { ModalInvoicePreview } from '../components/ModalInvoicePreview'
+import { RevenueSummary, type RevenueSelection } from '../components/RevenueSummary'
 import { Button } from '../components/Button'
 import { downloadInvoicePdf } from '../components/InvoicePdf'
 import {
@@ -199,9 +200,12 @@ const InvoiceDetail = ({ invoiceId, onBack }: { invoiceId: string; onBack: () =>
 }
 
 const InvoicesPage = () => {
-  const { data: invoices = [], isLoading } = useInvoices()
+  const { data, isLoading, isError } = useInvoices()
+  const invoices = data ?? []
   const [modalOpen, setModalOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // Held here so it survives opening an invoice and coming back.
+  const [revenue, setRevenue] = useState<RevenueSelection>({ view: 'quarter', offset: 0 })
 
   if (selectedId) {
     return (
@@ -224,10 +228,15 @@ const InvoicesPage = () => {
 
         <ModalAddInvoice open={modalOpen} onClose={() => setModalOpen(false)} />
 
+        {isError && !data && <Text role="alert">Could not load invoices, so revenue is not shown.</Text>}
+        {data && (
+          <RevenueSummary invoices={data} selection={revenue} onSelectionChange={setRevenue} />
+        )}
+
         <Card>
           {isLoading ? (
             <Text $color="muted" style={{ padding: '1.25rem' }}>Loading...</Text>
-          ) : invoices.length === 0 ? (
+          ) : isError && !data ? null : invoices.length === 0 ? (
             <Text $color="muted" style={{ padding: '1.25rem' }}>No invoices yet.</Text>
           ) : (
             <List>

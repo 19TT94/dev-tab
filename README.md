@@ -11,7 +11,7 @@ Check out [Demo](https://stage--dev-tab.netlify.app/)
 - **Clients & projects** — manage clients and their projects
 - **Contracts** — set rates, monthly hours, and retainers per client for a range of months
 - **Reports** — filter by client, project, and date range; see usage per contract and month; export CSV or a client-facing PDF
-- **Invoices** — generate invoices one month at a time, download PDF, track status (draft → sent → paid)
+- **Invoices** — generate invoices one month at a time, download PDF, track status (draft → sent → paid), and see paid revenue by month, quarter or year (by the month billed)
 
 ## Tech stack
 
